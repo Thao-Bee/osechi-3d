@@ -170,7 +170,7 @@ export async function start({ view }) {
   const api = { show, lift, hit, get busyNow() { return busy || !!tw; }, get moving() { return !!tw || frames > 0; }, get ready() { return spread; }, dishes, C, R, scene, cam, ctl, units };
   const order = [...DISHES].sort((a, b) => (a.id !== view.dish?.id) - (b.id !== view.dish?.id) || (a.tier !== view.tier) - (b.tier !== view.tier) || a.tier - b.tier); let n = 0;
   progress(.1);
-  const lane = async () => { while (order.length) { const d = order.shift(); await addDish(d); n++; mark(d.id); progress(.1 + .9 * n / DISHES.length); if (waiting?.dish.id === d.id) show(waiting); } };
+  const lane = async () => { while (order.length) { const d = order.shift(); await addDish(d); n++; mark(d.id); progress(n === DISHES.length ? 1 : .1 + .9 * n / DISHES.length); if (waiting?.dish.id === d.id) show(waiting); } };
   Promise.all([lane(), lane(), lane()]).then(() => { const o = () => { if (busy) return setTimeout(o, 60); spread = true; body.classList.add('open'); if (state?.mode === 'home') show(state, false); }; o(); }).catch(e => { console.error(e); document.getElementById('fail').hidden = false; });
   body.classList.add('ready'); window.osechi = api; return api;
 }
