@@ -1,7 +1,7 @@
 // The 3D stage: three boxes, dishes, camera moves, picking.
 import * as THREE from 'three';
 import { GLTFLoader, OrbitControls, MeshoptDecoder } from 'three';
-import { makeStudio, food, shared, loadLid } from './looks.js';
+import { makeStudio, food, shared, loadLid, table } from './looks.js';
 import { LAYOUT } from './layout.js';
 import { DISHES, freeRect, progress, go, turned, hover, body } from './main.js';
 
@@ -19,7 +19,7 @@ const SET = {
 export async function start({ view }) {
   const canvas = document.getElementById('stage'), small = Math.min(innerWidth, innerHeight) < 700;
   const R = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' });
-  R.toneMapping = THREE.CustomToneMapping; R.toneMappingExposure = 1.12;
+  R.toneMapping = THREE.CustomToneMapping; R.toneMappingExposure = 1.22;
   const scene = new THREE.Scene(); scene.environment = makeStudio(R);
   const cam = new THREE.PerspectiveCamera(26, 1, 2, 600), ctl = new OrbitControls(cam, canvas);
   ctl.enableDamping = true; ctl.dampingFactor = .07; ctl.enablePan = false; ctl.rotateSpeed = .85; ctl.autoRotateSpeed = 1.0;
@@ -129,7 +129,7 @@ export async function start({ view }) {
 
   /* ----- order of loading: the closed box first, then the dishes, then the box opens ----- */
   const tm = performance.now(), mark = n => { if (location.search.includes('time')) console.log(n, Math.round(performance.now() - tm)); };
-  size(); await loadLid();
+  size(); await Promise.all([loadLid(), table().then(t => scene.add(t))]);
   const parts = await Promise.all([load('lid'), load('tier1'), load('tier2'), load('tier3')]); parts.forEach((g, i) => units[i].add(g)); mark('boxes');
   await R.compileAsync(scene, cam).catch(() => {}); mark('compiled');
   const api = { show, lift, get busyNow() { return busy || !!tw; }, get moving() { return !!tw || frames > 0; }, get ready() { return spread; }, dishes, C, R, scene, cam, ctl, units };

@@ -3,7 +3,6 @@ import { UI, ABOUT, DISHES, SOURCES } from './text.js';
 const $ = id => document.getElementById(id), body = document.body;
 const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
 const byId = Object.fromEntries(DISHES.map(d => [d.id, d]));
-const SUN = '#d7261b';
 const store = { get: k => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch { /* private mode */ } } };
 
 /* ---------- language ---------- */
@@ -25,9 +24,6 @@ const parse = () => { const h = location.hash.slice(1); if (byId[h]) return { mo
 const go = h => { if (location.hash.slice(1) === h) render(); else location.hash = h; };
 let view = parse(), world = null;
 
-function theme() { body.style.setProperty('--sun', view.mode === 'dish' ? view.dish.bg : SUN); }
-/* the red sun stands behind whatever is on show */
-function sun() { const f = freeRect(), g = $('sun'), k = view.mode === 'home' ? .86 : view.mode === 'tier' ? 1.02 : .92, d = Math.min(Math.min(f.w, f.h) * k, view.mode === 'dish' ? 640 : 900); g.style.width = g.style.height = d + 'px'; g.style.transform = `translate(${f.x + f.w / 2 - d / 2}px,${f.y + f.h / 2 - d / 2 - f.h * (view.mode === 'dish' ? .02 : .03)}px)`; }
 /* part of the screen not covered by the sheet */
 export function freeRect() {
   const w = innerWidth, h = innerHeight, wide = w >= 900 && h > 520, side = wide || (h <= 520 && w >= 560);
@@ -81,11 +77,11 @@ export function progress(p = loaded) { loaded = p; const o = $('open'); o.classL
 
 let shown = '';
 function render() {
-  view = parse(); body.dataset.mode = view.mode; theme();
+  view = parse(); body.dataset.mode = view.mode;
   const flat = body.classList.contains('flat');
   $('sheet').hidden = view.mode !== 'dish'; $('turn').hidden = view.mode !== 'dish' || shown === 'turned';
   [...$('tabs').children].forEach((b, i) => b.setAttribute('aria-selected', i + 1 === view.tier));
-  if (view.mode === 'dish') sheet(); if (view.mode === 'tier') menu(); $('tag').hidden = true; sun();
+  if (view.mode === 'dish') sheet(); if (view.mode === 'tier') menu(); $('tag').hidden = true;
   if (flat) { if (!$('gallery').open) $('gallery').setAttribute('open', ''); return; }
   world?.show(view, lang);
 }
@@ -101,7 +97,7 @@ $('allBtn').onclick = () => $('gallery').showModal(); $('aboutBtn').onclick = ()
 document.querySelectorAll('dialog .close').forEach(b => b.onclick = () => b.closest('dialog').close());
 addEventListener('hashchange', render);
 let narrow = innerWidth < 430;
-addEventListener('resize', () => { sun(); if (narrow !== innerWidth < 430) { narrow = !narrow; words(); } }); // phones fire resize whenever the address bar moves
+addEventListener('resize', () => { if (narrow !== innerWidth < 430) { narrow = !narrow; words(); } }); // phones fire resize whenever the address bar moves
 addEventListener('keydown', e => { if (document.querySelector('dialog:modal')) return; if (view.mode === 'dish') { if (e.key === 'ArrowRight') step(1); if (e.key === 'ArrowLeft') step(-1); if (e.key === 'Escape') go('tier-' + view.tier); } else if (view.mode === 'tier') { if (e.key === 'ArrowRight' && view.tier < 3) go('tier-' + (view.tier + 1)); if (e.key === 'ArrowLeft' && view.tier > 1) go('tier-' + (view.tier - 1)); if (e.key === 'Escape') go(''); } });
 $('fail').querySelector('button').onclick = () => location.reload();
 

@@ -33,10 +33,10 @@ Sau đó mở `http://localhost:8000`.
 
 | Muốn sửa | Tệp |
 | --- | --- |
-| Tên món, ý nghĩa, lời giới thiệu, nguồn tham khảo (cả 3 ngôn ngữ), màu vòng tròn sau từng món | `js/text.js` |
+| Tên món, ý nghĩa, lời giới thiệu, nguồn tham khảo (cả 3 ngôn ngữ) | `js/text.js` |
 | Vị trí từng món trong hộp | `js/layout.js` |
 | Màu sắc, chữ, bố cục | `css/style.css` |
-| Chất liệu, độ bóng | `js/looks.js` |
+| Chất liệu, độ bóng, mặt bàn gỗ | `js/looks.js` |
 | Đèn phản chiếu (phải tính lại ánh sáng nếu đổi) | `js/rig.js` |
 | Chuyển động, góc nhìn | `js/world.js` |
 
@@ -80,4 +80,4 @@ Phần mềm và phông chữ đi kèm:
 - Plain HTML, CSS and JavaScript modules with three.js. No build step. Host the folder on any static host; all paths are relative.
 - Needs WebGL 2. Without it, the page becomes an illustrated list with the same texts (try `?flat`).
 - `qr.html` makes the QR code from the address it is opened at.
-- `tools/models` holds the Blender Python scripts (`pip install bpy numpy scipy scikit-image trimesh embreex pillow fonttools brotli`) that sculpt the dishes (`v2a.py`, `v2b.py`, `garnish.py`), bake colour, roughness and normal maps, then pack the boxes, path trace the light with Cycles and write raw GLB files (`tiers2.py 1|2|3|lid`). `layout.py` writes the positions. `tools/npm` compresses the models and bundles the used parts of three.js. `tools/shot` holds the browser checks and the dish pictures. Set `OSECHI` to a work folder that holds the scripts from `tools/models`, a `site` folder with this site, and an `out/raw` folder.
+- `tools/models/v3` holds the Blender Python scripts (`pip install bpy numpy scipy scikit-image trimesh embreex numba xatlas pillow fonttools brotli`). One file per dish sculpts closed, dense pieces (`gen.py name k`). `sets.py name` lets the pieces fall and come to rest on each other with a contact solver (`rest.py`). `web3.py name` makes a light mesh, path traces colour and light into one picture and writes the model. `box3.py lay 1|2|3` puts a tier together, drops and drapes the garnish and lists every pair that still shares space; `box3.py bake 1|2|3` lights the tier. The files above it hold the shared parts: box, lid (`tiers2.py lid`), lights, table wood. `tools/npm` compresses the models and bundles the used parts of three.js. `tools/shot` holds the browser checks and the dish pictures. Set `OSECHI` to a work folder that holds the files of `tools/models`, a `site` folder with this site, and an `out/raw` folder.

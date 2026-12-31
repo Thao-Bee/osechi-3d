@@ -68,14 +68,10 @@ def prawn(k):
     # antennal scales
     def blade(o, d, w, L, W, col, seed, bend=.0, th=.02, res=(90, 40)):
         d = d/np.linalg.norm(d); w = w-d*np.dot(w, d); w /= np.linalg.norm(w); n = np.cross(d, w)
-        out = []
-        for sg in (1, -1):
-            def f(u, v):
-                wd = W*np.sin(np.pi*np.clip(u*.90+.07, 0, 1))**.6*(v*2-1); return o+np.outer(u*L, d)+np.outer(wd, w)+np.outer(bend*u*u+sg*th*(1-(v*2-1)**2)*(1-u*.7)+.16*W*(v*2-1)**2, n)
-            g = surf(f, *res); P = g.V.copy()
-            if np.mean(g.normals()@n)*sg < 0: g.F = g.F[:, ::-1]
-            vein = np.sin((g.v-.5)*70*(1-.2*g.u)); g.displace(.004*vein+.008*np.exp(-((g.v-.5)/.05)**2)); g.C = mix(col, crm, np.clip(.30*(1-g.u)+.35*fbm(P, 2.5, 3, seed=seed)+.08*vein, 0, 1)); g.C = mix(g.C, deep, .65*smooth(.62, .95, g.u)); g.R[:] = .28; out.append(g)
-        return out
+        t = np.linspace(0, 1, res[0]); wd = W*np.maximum(np.sin(np.pi*np.clip(t*.90+.07, 0, 1)), 0)**.6; cl = o+np.outer(t*L, d)+np.outer(bend*t*t, n)
+        g = tube(cl, np.clip(wd*.17, .03, .06)*(1-.35*t), wd, res[1]*2, 2., up=n); a = np.cos(g.v); b = np.sin(g.v); P = g.V.copy()
+        g.V = g.V+np.outer(.10*W*b**2, n); vein = np.sin(b*22*(1-.2*g.u)); g.displace(.005*vein*np.abs(a)+.007*np.exp(-(b/.12)**2)*np.abs(a))
+        g.C = mix(col, crm, np.clip(.30*(1-g.u)+.35*fbm(P, 2.5, 3, seed=seed)+.10*vein, 0, 1)); g.C = mix(g.C, deep, .55*smooth(.62, .95, g.u)); g.R[:] = .3; return [g]
     Y = np.array([0, 1., 0])
     for sd in (1, -1):
         ms += blade(C-D*.25-Nn*.05+Y*sd*.26, -D+Nn*.12+Y*sd*.16, Y, 1.65, .27, org, 3+sd)

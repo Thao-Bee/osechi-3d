@@ -1,5 +1,5 @@
-const W=process.env.OSECHI;
 // strict content policy like a sandboxed host
+const W=process.env.OSECHI;
 import {open} from './serve.mjs';const S=await open(W);const conn=process.argv[2]||"'self'";const c=await S.b.newContext({viewport:{width:390,height:700},reducedMotion:'reduce'});const p=await c.newPage();p.on('console',m=>['error'].includes(m.type())&&console.log(m.text().slice(0,300)));p.on('pageerror',e=>console.log('ERR',e.message.slice(0,200)));
 await p.route('**/rel/',async r=>{const q=await r.fetch();await r.fulfill({response:q,headers:{...q.headers(),'content-security-policy':`default-src 'none'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob:; connect-src ${conn}`}})});
 await p.goto(S.url+'rel/');await p.waitForFunction(()=>window.osechi?.ready||!document.getElementById('fail').hidden,null,{timeout:45000}).catch(()=>console.log('timeout'));console.log('ready',await p.evaluate(()=>window.osechi?.ready+' fail hidden '+document.getElementById('fail').hidden));await p.evaluate(()=>location.hash='#tier-1');await p.waitForTimeout(2500);await p.screenshot({path:'csp.jpg',type:'jpeg'});await S.close();

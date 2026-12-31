@@ -1,5 +1,5 @@
-const W=process.env.OSECHI;
 // real gestures with motion on. node act.mjs [folder]
+const W=process.env.OSECHI;
 import {open} from './serve.mjs';const dir=process.argv[2]||'site/';const S=await open(W);const c=await S.b.newContext({viewport:{width:360,height:680},hasTouch:true,isMobile:true,locale:'vi-VN'});const p=await c.newPage();const bad=[];p.on('console',m=>m.type()==='error'&&bad.push(m.text()));p.on('pageerror',e=>bad.push('ERR '+e.message));p.on('requestfailed',r=>bad.push('FAIL '+r.url()));p.on('response',r=>r.status()>399&&bad.push(r.status()+' '+r.url()));p.on('request',r=>{if(!r.url().startsWith(S.url)&&!/^(blob|data):/.test(r.url()))bad.push('EXT '+r.url())});
 const ok=(n,v)=>console.log(v?'ok  ':'FAIL',n),hash=()=>p.evaluate(()=>location.hash),still=()=>p.waitForFunction(()=>!osechi.busyNow,null,{timeout:30000});await p.goto(S.url+dir);ok('auto language vi',await p.evaluate(()=>document.documentElement.lang)==='vi');
 await p.waitForFunction(()=>window.osechi?.ready,null,{timeout:60000});await still();await p.waitForTimeout(300);ok('boxes spread out',await p.evaluate(()=>Math.abs(osechi.units[1].position.y)<.01&&Math.abs(osechi.units[1].position.z)>5));

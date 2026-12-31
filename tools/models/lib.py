@@ -20,18 +20,22 @@ _perm = np.random.default_rng(1).permutation(256).astype(np.int64)
 _perm = np.concatenate([_perm, _perm, _perm])
 _g = np.random.default_rng(2).normal(size=(256, 3)); _g /= np.linalg.norm(_g, axis=1)[:, None]
 
+import numba as _nb
+@_nb.njit(parallel=True, cache=True, fastmath=True)
+def _perlin(P, perm, G):
+    out = np.empty(len(P))
+    for q in _nb.prange(len(P)):
+        x, y, z = P[q, 0], P[q, 1], P[q, 2]; ix, iy, iz = int(np.floor(x)), int(np.floor(y)), int(np.floor(z)); fx, fy, fz = x-ix, y-iy, z-iz; ix &= 255; iy &= 255; iz &= 255
+        u = fx*fx*fx*(fx*(fx*6-15)+10); v = fy*fy*fy*(fy*(fy*6-15)+10); w = fz*fz*fz*(fz*(fz*6-15)+10); t = 0.
+        for dx in range(2):
+            for dy in range(2):
+                for dz in range(2):
+                    h = perm[perm[perm[(ix+dx) & 255]+((iy+dy) & 255)]+((iz+dz) & 255)]
+                    t += (u if dx else 1-u)*(v if dy else 1-v)*(w if dz else 1-w)*(G[h, 0]*(fx-dx)+G[h, 1]*(fy-dy)+G[h, 2]*(fz-dz))
+        out[q] = t*1.6
+    return out
 def perlin(P):
-    P = np.asarray(P, float); i = np.floor(P).astype(np.int64); f = P - i; i &= 255
-    u = f*f*f*(f*(f*6-15)+10); out = 0
-    for dx in (0, 1):
-        for dy in (0, 1):
-            for dz in (0, 1):
-                h = _perm[_perm[_perm[(i[..., 0]+dx) & 255]+((i[..., 1]+dy) & 255)]+((i[..., 2]+dz) & 255)]
-                g = _g[h]
-                d = g[..., 0]*(f[..., 0]-dx)+g[..., 1]*(f[..., 1]-dy)+g[..., 2]*(f[..., 2]-dz)
-                w = (u[..., 0] if dx else 1-u[..., 0])*(u[..., 1] if dy else 1-u[..., 1])*(u[..., 2] if dz else 1-u[..., 2])
-                out = out + w*d
-    return out*1.6
+    P = np.asarray(P, float); return _perlin(np.ascontiguousarray(P.reshape(-1, 3)), _perm, _g).reshape(P.shape[:-1])
 
 def fbm(P, scale=1., oct=4, gain=.5, seed=0.):
     P = np.asarray(P, float)*scale+seed*17.13; a = 1.; s = 0.; t = 0.
@@ -111,16 +115,17 @@ def sphere(nu=200, nv=400):
     return surf(f, nu, nv, wrap_v=True)
 
 def sdf_mesh(fn, lo, hi, h):
-    """marching cubes over fn(P)->signed distance"""
-    lo = np.array(lo, float); hi = np.array(hi, float); n = np.ceil((hi-lo)/h).astype(int)+1
-    ax = [lo[i]+np.arange(n[i])*h for i in range(3)]; vol = np.empty(n, np.float32)
-    for k in range(0, n[0], 24):
-        X, Y, Z = np.meshgrid(ax[0][k:k+24], ax[1], ax[2], indexing='ij')
-        vol[k:k+24] = fn(np.stack([X.ravel(), Y.ravel(), Z.ravel()], 1)).reshape(X.shape)
-    V, F, _, _ = measure.marching_cubes(vol, 0., spacing=(h, h, h))
-    m = Mesh(V+lo, F); c = m.V[m.F]
-    if np.einsum('ij,ij->', c[:, 0], np.cross(c[:, 1], c[:, 2])) < 0: m.F = m.F[:, ::-1]
-    return m
+    """marching cubes over fn(P)->signed distance; only blocks near the surface are sampled finely"""
+    lo = np.array(lo, float); hi = np.array(hi, float); B = 6; n = (np.ceil((hi-lo)/h/B).astype(int)+1)*B+1; c = [lo[i]+np.arange(0, n[i], B)*h for i in range(3)]
+    G = np.stack(np.meshgrid(*c, indexing='ij'), -1); cv = fn(G.reshape(-1, 3)).reshape(G.shape[:3]); from scipy.ndimage import zoom, minimum_filter
+    vol = np.empty(n, np.float32); ax = [np.arange(k)/B for k in n]; from scipy.interpolate import RegularGridInterpolator as I_
+    f0 = I_([np.arange(len(q)) for q in c], cv)
+    near = minimum_filter(np.abs(cv), 3) < B*h*2.2; idx = np.stack(np.meshgrid(*[np.minimum(np.round(a).astype(int), len(q)-1) for a, q in zip(ax, c)], indexing='ij'), -1); use = near[idx[..., 0], idx[..., 1], idx[..., 2]]
+    vol = np.sign(cv).astype(np.float32)[idx[..., 0], idx[..., 1], idx[..., 2]]*B*h; w = np.argwhere(use)
+    for k in range(0, len(w), 400000): q = w[k:k+400000]; vol[q[:, 0], q[:, 1], q[:, 2]] = fn(lo+q*h)
+    V, F, _, _ = measure.marching_cubes(vol, 0., spacing=(h, h, h)); m = Mesh(V+lo, F); q = m.V[m.F]
+    if np.einsum('ij,ij->', q[:, 0], np.cross(q[:, 1], q[:, 2])) < 0: m.F = m.F[:, ::-1]
+    import trimesh; t = trimesh.Trimesh(m.V, m.F, process=False); lab = trimesh.graph.connected_component_labels(t.face_adjacency, node_count=len(m.F)); big = np.argmax(np.bincount(lab)); f = m.F[lab == big]; u, inv = np.unique(f, return_inverse=True); return Mesh(m.V[u], inv.reshape(-1, 3))
 
 def frames(C, up=(0, 0, 1)):
     """parallel-transport frames along a polyline"""
@@ -208,7 +213,24 @@ def _mat(attr=None, img=None):
     return mt
 def enc(x): x = np.clip(x, 0, 1); return np.where(x <= .0031308, x*12.92, 1.055*x**(1/2.4)-.055)
 
-def finish_dish(name, variants, placements, tris, tex=1024, cage=.12, angle=60, extras=None, lows=None, maxlen=.45):
+def unwrap(lo, los, tex, pad=5, smooth_it=60):
+    """few large charts, tightly packed, so the picture stays sharp"""
+    import xatlas
+    c = xatlas.ChartOptions(); c.max_cost = 20.; c.normal_deviation_weight = .9; c.max_iterations = 1; c.normal_seam_weight = 0.; c.roundness_weight = .02; c.straightness_weight = 3.; sm = []; area = 0
+    for l in los:        # charts are cut on a smoothed copy, so fine relief does not shatter them
+        e = np.concatenate([l.F[:, [0, 1]], l.F[:, [1, 2]], l.F[:, [2, 0]]]); n = len(l.V); dg = np.maximum(np.bincount(e.ravel(), minlength=n), 1)[:, None]; v = l.V.copy()
+        for _ in range(smooth_it): v = .3*v+.7*np.stack([np.bincount(e[:, 0], v[e[:, 1], k], n)+np.bincount(e[:, 1], v[e[:, 0], k], n) for k in range(3)], 1)/dg
+        import scipy.sparse as sp; from scipy.sparse.csgraph import connected_components; _, inv = np.unique(np.round(l.V*2000), axis=0, return_inverse=True); inv = inv.ravel(); part = connected_components(sp.coo_matrix((np.ones(len(e)), (inv[e[:, 0]], inv[e[:, 1]])), shape=(inv.max()+1,)*2), directed=False)[1][inv]
+        v = v*(np.ptp(l.V, 0)/np.maximum(np.ptp(v, 0), 1e-6)); tiny = np.bincount(part)[part] < min(600, .5*n); v[tiny] = l.V[tiny]; sm.append(v); t = v[l.F]; area += np.linalg.norm(np.cross(t[:, 1]-t[:, 0], t[:, 2]-t[:, 0]), axis=1).sum()/2
+    tpu = tex*np.sqrt(.64/area)
+    for _ in range(30):
+        at = xatlas.Atlas(); [at.add_mesh(v.astype(np.float32), l.F.astype(np.uint32)) for v, l in zip(sm, los)]; p = xatlas.PackOptions(); p.resolution = tex; p.texels_per_unit = tpu; p.padding = pad; p.bilinear = True; p.create_image = False; at.generate(c, p)
+        if at.atlas_count == 1 and max(at.width, at.height) <= tex: break
+        tpu *= .95
+    uv = []
+    for i in range(len(los)): _, idx, u = at[i]; uv.append(u[idx.ravel()]*[at.width/tex, at.height/tex])
+    uv = np.concatenate(uv); lay = lo.data.uv_layers.new(name='u'); lay.data.foreach_set('uv', uv.astype(np.float32).ravel()); print('  charts', at.chart_count, 'atlas', at.width, at.height, at.atlas_count, 'per cm %.0f' % tpu, 'used', np.round(at.utilization, 2), flush=True)
+def finish_dish(name, variants, placements, tris, tex=1024, cage=.12, angle=60, extras=None, lows=None, maxlen=.45, uvsmooth=60, pad=5):
     """variants: dense Mesh list; placements: [(variant index, 4x4)]; tris: int or list.
     Writes OUT/<name>.pkl with the placed light mesh + textures as PNG."""
     from PIL import Image
@@ -218,9 +240,7 @@ def finish_dish(name, variants, placements, tris, tex=1024, cage=.12, angle=60, 
         w = m.V.max(0)-m.V.min(0); M = T(x-m.V[:, 0].min(), 0, 0); x += w[0]+1.; off.append(M)
         his.append(m.xf(M)); los.append((lows[k] if lows else (refine(decimate(m, t), maxlen) if maxlen else decimate(m, t))).xf(M))
     hi = to_bl(join(his), 'hi'); lo = to_bl(join(los), 'lo', False)
-    sel(lo); bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT')
-    bpy.ops.uv.smart_project(angle_limit=math.radians(angle), island_margin=.006, area_weight=0., scale_to_bounds=False)
-    bpy.ops.object.mode_set(mode='OBJECT')
+    unwrap(lo, los, tex, pad, uvsmooth); assert uvsmooth >= 0
     sc = bpy.context.scene; imgs = {}
     for kind, attr, sz in (('color', 'Col', tex), ('rough', 'Rgh', tex//2), ('normal', None, tex)):
         im = bpy.data.images.new(kind, sz, sz, float_buffer=True, alpha=False); im.colorspace_settings.name = 'Non-Color'
