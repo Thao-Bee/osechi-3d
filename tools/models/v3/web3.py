@@ -50,8 +50,17 @@ def dish(name, spp=40, tex=2048, bakepics=True, tris=0, pspp=8):
     e = 7.; hx, hy = np.abs(V[:, :2]).max(0)+e; sg = light.shade_grid(-hx, -hy, hx, hy, -.01); L, Ls = light.bake([(name, V, d['F'], d['N'], (.5, .5, .5), False), (sg[0], sg[1], sg[3], sg[2], sg[5], sg[6])], spp, -.01)
     g = 60.; GV = np.array([[-g, -g, -.01], [g, -g, -.01], [g, g, -.01], [-g, g, -.01]]); a = smooth_v(ao(V, d['N'], np.r_[V, GV], np.r_[d['F'], np.array([[0, 1, 2], [0, 2, 3]])+len(V)], rays=64), V, d['F'], 1)
     sa = light.shade_alpha(sg, Ls); V = mod.FIT(V).astype(np.float32) if hasattr(mod, 'FIT') else V; pickle.dump(dict(V=V, N=d['N'], F=d['F'], U=d['U'], L=L, a=a, sg=sg, sa=sa, c=c), open(f'{O3}/{name}_web.pkl', 'wb')); write(name)
+def contact(sg, sa, V, F, n=133):
+    """the thin dark line where a thing touches the table: finer than the baked shade, from the gap between them"""
+    import trimesh; from scipy.ndimage import zoom, gaussian_filter
+    m = int(round(len(sa)**.5)); P = sg[1]; lo, hi = P.min(0), P.max(0); z = P[0, 2]; v, u = np.meshgrid(np.linspace(0, 1, n), np.linspace(0, 1, n), indexing='ij'); flip = abs(P[1, 0]-P[0, 0]) < 1e-6
+    if flip: u, v = v, u
+    G = np.stack([lo[0]+u*(hi[0]-lo[0]), lo[1]+v*(hi[1]-lo[1]), 0*u+z], -1).reshape(-1, 3).astype(np.float32); g = np.full(n*n, 9.); i = np.where(((G[:, :2] > V[:, :2].min(0)-.1) & (G[:, :2] < V[:, :2].max(0)+.1)).all(1))[0]
+    loc, ray, _ = trimesh.Trimesh(V, F, process=False).ray.intersects_location(np.c_[G[i, :2], np.full(len(i), -1.)], np.tile([0, 0, 1.], (len(i), 1)), multiple_hits=False); g[i[ray]] = loc[:, 2]-z
+    c = (.80*np.exp(-np.maximum(g, 0)/.32)).reshape(n, n); c = np.maximum(gaussian_filter(c, .9), .75*gaussian_filter(c, 1.9)); a = 1-(1-np.clip(zoom(sa.reshape(m, m), n/m, order=1), 0, 1))*(1-c); s = surf(lambda p, q: np.stack([p, q, 0*p], 1), n, n); return (sg[0], G, np.tile([0., 0, 1], (n*n, 1)), s.F if not flip_(G, s.F) else s.F[:, ::-1], None, np.tile([.62, .60, .57], (n*n, 1)).astype(np.float32), False), a.ravel().astype(np.float32)
+def flip_(G, F): t = G[F[:50]]; return np.median(np.cross(t[:, 1]-t[:, 0], t[:, 2]-t[:, 0])[:, 2]) < 0
 def write(name, Lb=None, ab=None):
-    d = pickle.load(open(f'{O3}/{name}_web.pkl', 'rb')); L, a, sg, sa = d['L'], d['a'], d['sg'], d['sa']; Lb = L if Lb is None else Lb; ab = a if ab is None else ab
+    d = pickle.load(open(f'{O3}/{name}_web.pkl', 'rb')); L, a, sg, sa = d['L'], d['a'], d['sg'], d['sa']; sg, sa = contact(sg, sa, d['V'], d['F']); Lb = L if Lb is None else Lb; ab = a if ab is None else ab
     G = Glb(); R_ = f'{O3}/{name}_'; os.makedirs(O3+'/raw', exist_ok=True); m = G.mat('food', pbrMetallicRoughness=dict(baseColorTexture=dict(index=G.tex(webp(R_+'photo.png', 80))), metallicRoughnessTexture=dict(index=G.tex(webp(R_+'rough.png', 60))), metallicFactor=0), normalTexture=dict(index=G.tex(webp(R_+'normal.png', 64))))
     G.prim('food', d['V'], d['N'], d['F'], np.stack([a, ab], 1), m, U=d['U'], LM=(L, Lb)); G.prim('shade', sg[1], sg[2], sg[3], np.stack([sa, sa], 1), G.mat('shade'), LM=(sg[5], sg[5])); G.save(f'{O3}/raw/{name}.glb'); print(name, os.path.getsize(f'{O3}/raw/{name}.glb')//1024, 'KB', 'light', np.percentile(L, (5, 50, 95)).round(2))
 def U_(d): return d['U']

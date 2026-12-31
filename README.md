@@ -42,13 +42,13 @@ Sau đó mở `http://localhost:8000`.
 
 Bộ chữ trong `fonts/` đã được cắt gọn, chỉ gồm những ký tự trang đang dùng. Nếu thêm chữ Hán mới, chạy lại `tools/models/fonts.py`, nếu không chữ đó sẽ hiện bằng phông của máy.
 
-## 15 món
+## 18 món
 
 | Tầng | Món |
 | --- | --- |
 | 1 | tazukuri, datemaki, konbumaki, kazunoko, kuromame, kurikinton, kamaboko |
-| 2 | ebi, buri, namasu |
-| 3 | renkon, satoimo, kuwai, ninjin, shiitake |
+| 2 | ebi, buri, namasu, kinkan |
+| 3 | renkon, satoimo, kuwai, ninjin, shiitake, gobo, kinusaya |
 
 Cách xếp hộp khác nhau theo vùng và gia đình. Đây là một ví dụ của kiểu ba tầng.
 

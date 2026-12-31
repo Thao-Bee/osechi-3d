@@ -9,8 +9,8 @@ HALF, H, FL = T2.HALF, T2.H, T2.FL; FLOOR = {1: .5, 2: .5, 3: 1.4}; T1.H = H; Q 
 # dish: x, y, height of the bed it stands on
 POS = {
  1: dict(tazukuri=(-6.75, 6.72, 2.9), kinton=(-.26, 6.74, 2.05), kuromame=(6.47, 6.74, 2.05), datemaki=(-3.75, .38, 1.0), konbumaki=(6.0, .36, 1.0), kamaboko=(-4.68, -6.45, 2.45), kazunoko=(5.15, -6.40, 3.4)),
- 2: dict(buri=(-5.66, 3.32, 2.0), ebi=(4.18, 3.35, 2.0), namasu=(-6.72, -6.50, 2.2)),
- 3: dict(renkon=(-4.1, 6.85, 1.4), satoimo=(5.40, 5.90, 1.4), kuwai=(-5.35, .65, 1.4), ninjin=(-4.75, -6.1, 1.75), shiitake=(4.62, -2.0, 1.9)),
+ 2: dict(buri=(-5.66, 3.32, 2.0), ebi=(4.18, 3.35, 2.0), namasu=(-6.72, -6.50, 2.2), kinkan=(6.25, -6.50, 2.75)),
+ 3: dict(renkon=(-4.0, 7.0, 1.4), satoimo=(5.45, 6.1, 1.4), kuwai=(-6.35, .85, 1.4), kinusaya=(-1.75, 1.1, 1.4), ninjin=(-4.66, -6.25, 1.4), shiitake=(4.70, -1.75, 1.4), gobo=(5.12, -7.75, 1.4)),
 }
 ALSO = {'namasu': [(-.42, -6.50, 2.2, 130)]}
 COMP = {1: [(-Q, 3.68, -3.60, Q, 2.9), (-3.60, 3.68, 3.10, Q, 2.05), (3.10, 3.68, Q, Q, 2.05), (-Q, -2.95, 2.25, 3.68, 1.0), (2.25, -2.95, Q, 3.68, 1.0), (-Q, -Q, .42, -2.95, 2.45), (.42, -Q, Q, -2.95, 3.4)],
@@ -91,7 +91,9 @@ def garnish(t, D_):
         Ms = settle(D_, [(i[0], i[1]) for i in its], planes, **kw)
         for (r_, _), M in zip(its, Ms): out.append((kind, r_[0].xf(M), r_[1], r_[2], M))
         up = np.maximum(up, heights([r_[1].xf(M) for (r_, _), M in zip(its, Ms)], np.full_like(up, -9))[0])
-    U = lambda k, s, L, x, y, a, **kw: tag(k, drape(k, s, L, x, y, a, B, dn, gap=.003, under=True, **kw))
+    def U(k, s, L, x, y, a, **kw):
+        nonlocal B
+        m = drape(k, s, L, x, y, a, B, dn, gap=.003, under=True, **kw); tag(k, m); B = np.maximum(B, heights([m], np.full_like(up, -9))[0])
     def over(kind, s, L, x, y, a, **kw): tag(kind, drape(kind, s, L, x, y, a, up, gap=.03, **kw))
     def twig(p, seed, n, bs, L=1.9):
         nonlocal up
@@ -102,15 +104,11 @@ def garnish(t, D_):
         U('shiso', 3, 4.6, -7.2, -7.92, 6); U('shiso', 5, 4.6, -2.2, -7.92, 172); U('shiso', 7, 4.6, 3.0, -7.92, 8); U('shiso', 8, 4.6, 7.2, -7.92, 170)
         twig([(5.1, -1.2), (3.6, -2.2), (2.2, -3.2), (1.55, -4.6)], 1, 4, [(2.6, -3.3), (3.25, -3.15), (2.75, -2.65)])
     if t == 2:
-        k = [rigid(f'kumquat{i}', lambda i=i: GR.kumquat(i+1), 2600) for i in range(4)]; pl = boxplanes(2.85, -Q+.02, Q-.02, -3.28, 2.66); drop('kumquat', [(k[0], T(4.3, -4.9, 3.9)@R('x', 72)@R('z', 30)), (k[1], T(7.8, -5.0, 3.9)@R('x', 80)@R('y', 40)), (k[2], T(4.6, -8.1, 3.9)@R('x', 60)@R('y', -50)), (k[3], T(7.9, -8.0, 3.9)@R('x', 35)@R('y', 25)), (k[0], T(6.2, -6.5, 5.2)@R('x', 65)@R('y', 25))], pl)
-        dn = np.minimum(dn, heights([g[2].xf(g[4]) for g in out], np.full_like(up, -9))[1])
-        U('haran', 1, 12.4, -7.6, 3.3, 90); U('haran', 2, 12.4, -3.65, 3.3, 90.); U('haran', 3, 12.3, .65, 3.3, 90); U('haran', 4, 12.3, 7.6, 3.3, 90); U('shiso', 11, 5.0, 5.4, -5.35, 10); U('shiso', 12, 5.0, 7.0, -7.75, 188)
+        U('haran', 1, 12.4, -7.6, 3.3, 90); U('haran', 2, 12.4, -3.65, 3.3, 90.); U('haran', 3, 12.4, .45, 3.3, 90); U('haran', 4, 12.4, 8.0, 3.3, 90); U('haran', 5, 12.4, 3.0, 3.3, 90); U('haran', 6, 12.4, 5.55, 3.3, 90); U('shiso', 11, 5.0, 5.4, -5.35, 10); U('shiso', 12, 5.0, 7.0, -7.75, 188)
         twig([(-2.0, -2.0), (-2.9, -3.0), (-3.5, -4.1), (-3.6, -5.6)], 2, 4, [(-3.1, -3.55), (-3.75, -3.9), (-3.3, -4.4)])
     if t == 3:
-        g = [rigid(f'root{i}', lambda i=i: GR.root(i, 3.0, .50), 1500) for i in range(5)]; r = np.random.default_rng(3); pl = boxplanes(.55, -Q+.02, Q-.02, -5.95, 1.9)
-        drop('root', [(g[i % 5], T(1.35+(i % 8)*1.12+(.55 if i > 7 else 0), -7.85+.1*r.normal(), 2.6+1.35*(i//8))@R('z', 90+4*r.normal()+(180 if r.random() < .5 else 0))@R('x', 360*r.random())) for i in range(13)], pl)
-        p = [rigid(f'pod{i}', lambda i=i: GR.pod(i+1, 5.0), 2200, .035) for i in range(5)]
-        drop('pod', [(p[0], T(-.75, 2.75, 7.2)@R('z', 62)@R('x', 8)), (p[1], T(.35, 2.95, 7.6)@R('z', 80)@R('x', -6)), (p[2], T(1.4, 2.7, 8.)@R('z', 98)@R('x', 6)), (p[3], T(-6.6, -2.75, 7.2)@R('z', 6)), (p[4], T(-4.9, -2.55, 7.6)@R('z', -8))])
+        for i, (x, y, a) in enumerate([(-6.45, 1.3, 90), (-3.3, 1.0, 90), (0., .8, 90), (3.2, 1.0, 90), (6.35, 1.3, 90)]): U('haran', 20+i, 15.6, x, y, a)
+
         twig([(2.3, -5.4), (.9, -5.2), (-.5, -4.6), (-1.5, -3.3)], 3, 4, [(.35, -4.7), (.0, -5.3), (.9, -4.65)])
     return out
 def ballrest(its, up, out):
@@ -169,13 +167,23 @@ def bake_tier(t, spp=24, tex=2048, pspp=8, only=None):
     sg = light.shade_grid(-19, -23, 23, 17, 0.); scene.append(('_shade', sg)); occ = [q for w, q in scene if w != '_shade']; Vo = np.concatenate([q[1] for q in occ]); off = np.cumsum([0]+[len(q[1]) for q in occ]); Fo = np.concatenate([q[3]+o for q, o in zip(occ, off)])
     for n in POS[t]: mod = importlib.import_module(n); light.SSS[n] = (mod.SSS[0], mod.SSS[2]); light.TINT[n] = mod.SSS[1]
     res = light.bake([(q[0], q[1], q[3], q[2], q[5], q[6]) for _, q in scene], spp, 0., [i for i, (w, _) in enumerate(scene) if w != '_also']); aob = [None if w in ('_also', '_shade') else smooth_v(ao(q[1], q[2], Vo, Fo, rays=48), q[1], q[3]) for w, q in scene]
-    pickle.dump((scene, res, aob, lay), open(f'{O3}/tier{t}_light.pkl', 'wb')); print('tier', t, 'baked %.0fs' % (time.time()-t0), flush=True); write_tier(t)
+    # the same box with nothing in it: what the floor looks like while a dish is up in the air
+    ei = [i for i, (w, _) in enumerate(scene) if w in ('_box', '_gar')]; r0 = light.bake([(q[0], q[1], q[3], q[2], q[5], q[6]) for q in (scene[i][1] for i in ei)], spp, 0.); Ve = np.concatenate([scene[i][1][1] for i in ei]); oe = np.cumsum([0]+[len(scene[i][1][1]) for i in ei]); Fe = np.concatenate([scene[i][1][3]+o for i, o in zip(ei, oe)])
+    emp = [None]*len(scene)
+    for i, l in zip(ei, r0): q = scene[i][1]; emp[i] = (l, smooth_v(ao(q[1], q[2], Ve, Fe, rays=48), q[1], q[3]))
+    pickle.dump((scene, res, aob, lay, emp), open(f'{O3}/tier{t}_light.pkl', 'wb')); print('tier', t, 'baked %.0fs' % (time.time()-t0), flush=True); write_tier(t)
+def kinds(t, V, F):
+    """the sprig over the food and the leaves under it as two things, so the page can tell them apart"""
+    from scipy.spatial import cKDTree; Gs = pickle.load(open(f'{O3}/tier{t}_set.pkl', 'rb'))[1]; P = np.concatenate([m.V[::5] for _, m, *_ in Gs]); K = np.concatenate([np.full(len(m.V[::5]), k.rstrip('0123456789') in ('nanten', 'stem', 'berry')) for k, m, *_ in Gs]); k = K[cKDTree(P).query(V[F].mean(1))[1]]; out = []
+    for n, s_ in (('nanten', k), ('leaf', ~k)):
+        if s_.any(): u, i = np.unique(F[s_], return_inverse=True); out.append((n, u, i.reshape(-1, 3)))
+    return out
 def write_tier(t):
-    scene, res, aob, lay = pickle.load(open(f'{O3}/tier{t}_light.pkl', 'rb')); G = Glb(); R_ = f'{O3}/gar{t}_'
-    for (w, q), L, a in zip(scene, res, aob):
+    scene, res, aob, lay, emp = pickle.load(open(f'{O3}/tier{t}_light.pkl', 'rb')); G = Glb(); R_ = f'{O3}/gar{t}_'
+    for (w, q), L, a, e_ in zip(scene, res, aob, emp):
         if w == '_shade': al_ = light.shade_alpha(q, L); G.prim('shade', q[1], q[2], q[3], np.stack([al_, al_], 1), G.mat('shade'), LM=(L, L))
-        if w == '_box': G.prim(q[0], q[1], q[2], q[3], np.stack([a, a], 1), G.mat(q[0]), C=q[5], LM=(L, L))
-        if w == '_gar': m = G.mat('garnish', pbrMetallicRoughness=dict(baseColorTexture=dict(index=G.tex(webp(R_+'photo.png', 80))), metallicRoughnessTexture=dict(index=G.tex(webp(R_+'rough.png', 60))), metallicFactor=0), normalTexture=dict(index=G.tex(webp(R_+'normal.png', 64)))); G.prim('garnish', q[1], q[2], q[3], np.stack([a, a], 1), m, U=q[4], LM=(L, L))
+        if w == '_box': G.prim(q[0], q[1], q[2], q[3], np.stack([e_[1], a], 1), G.mat(q[0]), C=q[5], LM=(e_[0], L))
+        if w == '_gar': m = G.mat('garnish', pbrMetallicRoughness=dict(baseColorTexture=dict(index=G.tex(webp(R_+'photo.png', 80))), metallicRoughnessTexture=dict(index=G.tex(webp(R_+'rough.png', 60))), metallicFactor=0), normalTexture=dict(index=G.tex(webp(R_+'normal.png', 64)))); [G.prim(n_, q[1][u_], q[2][u_], f_, np.stack([e_[1], a], 1)[u_], m, U=q[4][u_], LM=(e_[0][u_], L[u_])) for n_, u_, f_ in kinds(t, q[1], q[3])]
         if w in lay: web3.write(w, L, a)
     os.makedirs(O3+'/raw', exist_ok=True); G.save(f'{O3}/raw/tier{t}.glb'); print('tier', t, os.path.getsize(f'{O3}/raw/tier{t}.glb')//1024, 'KB')
     f = lambda p, r: dict(x=round(float(p[0]), 3), y=round(float(p[2]), 3), z=round(-float(p[1]), 3), r=r, s=1.0); json.dump({n: dict(tier=t, **f(*L[0]), **({'also': [f(*q) for q in L[1:]]} if len(L) > 1 else {})) for n, L in lay.items()}, open(f'{O3}/lay{t}.json', 'w'))

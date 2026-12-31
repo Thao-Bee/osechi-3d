@@ -1,4 +1,4 @@
-import { UI, ABOUT, DISHES, SOURCES } from './text.js';
+import { UI, ABOUT, DISHES, SOURCES, DECO } from './text.js';
 
 const $ = id => document.getElementById(id), body = document.body;
 const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
@@ -39,7 +39,7 @@ function sheet() {
   if (body.classList.contains('flat')) { const i = el('img'); i.src = `assets/dishes/${d.id}.webp`; i.alt = name(d); b.append(i); }
   const hd = el('div'), h = el('h2', '', name(d)); hd.append(h);
   const r = el('p', 'read'); if (lang === 'ja') r.textContent = `${d.kana}　${d.ro}`; else { const s = el('span', '', `${d.jp}（${d.kana}）`); s.lang = 'ja'; r.append(s, ` ${d.ro}`); } hd.append(r);
-  const w = el('p', 'wish'); w.append(el('small', '', t.wish), L.w);
+  const w = el('p', 'wish'); w.append(el('small', '', d.role ? t.role : t.wish), L.w);
   b.append(hd, w, el('p', '', L.m));
   if (L.x) { const x = el('div'); x.append(el('h3', '', t.differ), el('p', '', L.x)); b.append(x); }
   const w2 = el('div'); w2.append(el('h3', '', t.what), el('p', '', L.d)); b.append(w2); b.scrollTop = 0;
@@ -52,7 +52,7 @@ function menu() {
 }
 /* name tag at the pointer, never over the food when nothing is pointed at */
 export function hover(id, e) {
-  const g = $('tag'), d = byId[id], k = /^tier-(\d)/.exec(id || ''); g.hidden = !(e && (d || k)); if (!g.hidden) { g.textContent = d ? name(d) : t.tiers[k[1] - 1]; const w = g.offsetWidth; g.style.transform = `translate(${Math.min(e.clientX + 18, innerWidth - w - 12)}px,${Math.max(e.clientY - 46, 8)}px)`; }
+  const g = $('tag'), d = byId[id], k = /^tier-(\d)/.exec(id || ''), x = DECO[(id || '').slice(5)]; g.hidden = !(e && (d || k || x)); if (!g.hidden) { g.textContent = d ? name(d) : x ? x[lang] : t.tiers[k[1] - 1]; const w = g.offsetWidth; g.style.transform = `translate(${Math.min(e.clientX + 18, innerWidth - w - 12)}px,${Math.max(e.clientY - 46, 8)}px)`; }
   for (const b of $('names').children) b.classList.toggle('hot', b.dataset.id === id);
 }
 function words() {
@@ -83,7 +83,7 @@ function render() {
   [...$('tabs').children].forEach((b, i) => b.setAttribute('aria-selected', i + 1 === view.tier));
   if (view.mode === 'dish') sheet(); if (view.mode === 'tier') menu(); $('tag').hidden = true;
   if (flat) { if (!$('gallery').open) $('gallery').setAttribute('open', ''); return; }
-  world?.show(view, lang);
+  world?.show(view);
 }
 export const turned = () => { if (shown !== 'turned' && view.mode === 'dish') { shown = 'turned'; $('turn').hidden = true; } };
 export { go, DISHES, body };
@@ -108,5 +108,5 @@ const hasGL = () => { try { return !new URLSearchParams(location.search).has('fl
 if (!hasGL()) {
   body.classList.add('flat'); $('lead').textContent = t.noGl; const c = $('gallery').querySelector('.close'); c.hidden = true; render();
 } else {
-  import('./world.js').then(async m => { world = await m.start({ view, lang }); world.show(view, lang); }).catch(e => { console.error(e); $('fail').hidden = false; });
+  import('./world.js').then(async m => { world = await m.start({ view, lang }); world.show(view); }).catch(e => { console.error(e); $('fail').hidden = false; });
 }

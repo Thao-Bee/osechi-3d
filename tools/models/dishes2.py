@@ -3,6 +3,7 @@ import sys
 from lib import *
 
 # ------------------------------------------------------------------ prawn
+FAN = None
 def prawn(k):
     r = np.random.default_rng(20+k); Lc = 3.9; segs = [1.12, 1.12, 1.10, 1.02, .95, 1.25]; La = sum(segs); curl = [1.25, 1.0, 1.45][k]
     N0 = 1400; s = np.linspace(-.2, Lc+La+.2, N0); th = np.where(s < Lc-.6, -.10*np.clip(s/Lc, 0, 1), 0)
@@ -97,10 +98,10 @@ def prawn(k):
         q0 += l
     # tail fan
     c, d, n = ax(np.array([Lc+La-.12])); c, d, n = c[0], d[0], n[0]
-    tl = tube(spline([c+n*.12, c+d*.7+n*.14, c+d*1.5+n*.05], 90), np.linspace(.24, .02, 90)*.75, np.linspace(.24, .03, 90), 40, 2.4, up=n); tl.C = mix(red, deep, tl.u*.7); tl.R[:] = .28; ms.append(tl)
+    up_ = Y*(.20 if FAN else 0); tl = tube(spline([c+n*.12, c+d*.7+n*.14+up_*.7, c+d*1.5+n*.05+up_*1.5], 90), np.linspace(.24, .02, 90)*.75, np.linspace(.24, .03, 90), 40, 2.4, up=n); tl.C = mix(red, deep, tl.u*.7); tl.R[:] = .28; ms.append(tl)
     for sd in (1, -1):
-        for an, L, W, dn in ((24, 1.75, .36, .00), (52, 1.70, .40, -.08)):
-            a = math.radians(an); dd = d*math.cos(a)+Y*sd*math.sin(a); ww = np.cross(n, dd); ms += blade(c+Y*sd*.14+n*dn, dd-n*.05, ww, L, W, srgb('#ec5420'), an+sd, -.10, .035)
+        for an, L, W, dn, y_ in (FAN[sd] if FAN else ((24, 1.75, .36, .00, .14), (52, 1.70, .40, -.08, .14))):
+            a = math.radians(an); dd = d*math.cos(a)+Y*sd*math.sin(a); ww = np.cross(n, dd); ms += blade(c+Y*sd*y_+n*dn, dd-n*.05, ww, L, W, srgb('#ec5420'), an+sd, -.10, .035)
     return join(ms), join(wh)
 
 def ebi():

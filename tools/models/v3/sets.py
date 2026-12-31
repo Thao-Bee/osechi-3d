@@ -3,7 +3,7 @@ from rest import *
 D = {}
 def add(n, it, w, **k): D[n] = dict(it=it, w=w, **k)
 r = np.random.default_rng(4)
-add('tazukuri', [(i % 7, T(r.normal()*.10, [-2.3, -1.55, -.8, -.05, .7, 1.45, 2.2][i % 7]*(1-.12*(i//7))+r.normal()*.06, .3+.5*(i//7))@R('z', 8+r.normal()*8+(180 if r.random() < .3 else 0))@R('x', 80+r.normal()*8)) for i in range(26)], (2.98, 2.95), gap=16, mu=.45, hold=.002, hold2=.0, relax=.4, ncon=3, iters=10)
+add('tazukuri', [(i % 7, T(r.normal()*.10, [-2.3, -1.55, -.8, -.05, .7, 1.45, 2.2][i % 7]*(1-.12*(i//7))+r.normal()*.06, .3+.5*(i//7))@R('z', 8+r.normal()*8+(180 if r.random() < .3 else 0))@R('x', 80+r.normal()*8)) for i in range(35)], (2.98, 2.95), gap=16, mu=.45, hold=.002, hold2=.0, relax=.4, ncon=3, iters=10, walls=True)
 add('kinton', [(0, np.eye(4))], (3, 3), bowl=True)
 add('kuromame', [(i % 7, T(*[(-1.5+.95*(i % 4)+.2*((i//4) % 2)), -1.4+.95*((i//4) % 4), 1.0+1.0*(i//16)])@R('z', r.random()*360)@R('x', r.normal()*30)) for i in range(52)], (3, 3), bowl=True, gap=8, mu=.25, hold=.0, iters=14, npts=220, tail=420, ncon=1, relax=.5, w0=(2.2, 2.2), z0=.345)
 def lean(R_, H, th, x0, mid):
@@ -18,14 +18,17 @@ add('kazunoko', [(0, T(-.1, 2.05, .75)@R('z', 7)@R('x', 10)), (1, T(.1, .0, .85)
 add('buri', [(i, T([.1, -.15, .1, -.1][i], 3.1-i*2.3, 1.5+i*.75)@R('z', [-3, 4, -2, 3][i])@R('x', [14, 27, 30, 30][i])) for i in range(4)], (4.2, 6.2))
 def eb(i):
     from pipe import src
-    k = [0, 1, 2, 3][i]; M0 = R('x', [70, 66, 72, 66][i]); m = src('ebi', k); q = m.V[::9]@M0[:3, :3].T; c = (q.min(0)+q.max(0))/2
-    return (k, T([.10, -.1, .08, 0][i], (i-1.5)*2.35, .1+.45*i)@R('z', [-20, -16, -20, -18][i])@T(-c[0], -c[1], -q[:, 2].min())@M0)
-add('ebi', lambda: [eb(i) for i in range(4)], (5.62, 5.6), mu=1.1, iters=12, npts=900, tail=500)
+    k = [0, 1, 2, 3, 1][i]; M0 = R('x', [82, 80, 84, 80, 86][i]); m = src('ebi', k); q = m.V[::9]@M0[:3, :3].T; c = (q.min(0)+q.max(0))/2
+    return (k, T([.10, -.1, .08, 0, .15][i], (i-2)*2.3, .1+.45*i)@R('z', [-22, -13, -21, -16, -11][i])@T(-c[0], -c[1], -q[:, 2].min())@M0)
+add('ebi', lambda: [eb(i) for i in range(5)], (5.62, 6.35), mu=1.1, iters=12, npts=900, tail=500)
 add('namasu', [(0, np.eye(4))], (3, 3))
 add('renkon', [(i, T(x, [.05, -.1, .08, -.05, .06, 0][i], z)@R('y', t)@R('z', [0, 30, 75, 10, 50, 95][i])) for i, (x, z, t) in enumerate(lean(2.72, .88, (34, 41, 45, 47), -2.7, False))], (6.6, 3.0), mu=1.2, first=True, hold2=.004)
-add('satoimo', [(0, T(-1.95, 1.75, 1.3)@R('z', 10)), (1, T(1.75, 1.85, 1.3)@R('z', 40)), (2, T(-1.75, -1.85, 1.3)@R('z', 24)), (3, T(1.95, -1.75, 1.3)@R('z', 50)), (4, T(.1, .05, 3.3)@R('z', 12)@R('x', -8))], (4.3, 3.75))
-add('kuwai', [(0, T(-2.6, 1.42, 1.25)@R('z', 150)), (1, T(1.05, 1.5, 1.25)@R('z', 20)), (2, T(-.85, -1.6, 1.25)@R('z', -25)), (3, T(2.7, -1.55, 1.25)@R('z', 15))], (4.4, 3.3))
-add('ninjin', [(0, T(-2.95, 1.6, .02)@R('z', 10)), (1, T(1.0, 1.6, .02)@R('z', 50)), (2, T(-.97, -1.62, .02)@R('z', 24)), (3, T(2.95, -1.62, .02)@R('z', 64)), (4, T(-1.0, .45, 1.45)@R('z', 80)@R('x', 4)), (5, T(2.2, .1, 1.5)@R('z', 5)@R('x', -4)), (6, T(-2.75, -1.35, 1.6)@R('z', 48)@R('y', 6))], (5.0, 3.56), mu=.9, hold=.01, hold2=.003)
+add('satoimo', [(0, T(-1.9, 1.6, 1.3)@R('z', 10)), (1, T(1.7, 1.7, 1.3)@R('z', 40)), (2, T(-1.7, -1.7, 1.3)@R('z', 24)), (3, T(1.9, -1.6, 1.3)@R('z', 50)), (4, T(-1.3, .3, 3.35)@R('z', 12)@R('x', -8)), (5, T(1.7, .1, 3.4)@R('z', 44)@R('x', 10))], (4.1, 3.4))
+add('kuwai', [(0, T(-1.65, 1.5, 1.25)@R('z', 150)), (1, T(1.6, 1.65, 1.25)@R('z', 20)), (2, T(-1.55, -1.7, 1.25)@R('z', -25)), (3, T(1.7, -1.55, 1.25)@R('z', 15))], (3.3, 3.18))
+add('ninjin', [(0, T(-2.95, 1.42, .02)@R('z', 10)), (1, T(1.0, 1.42, .02)@R('z', 50)), (2, T(-.97, -1.5, .02)@R('z', 24)), (3, T(2.95, -1.5, .02)@R('z', 64)), (4, T(-1.0, .45, 1.45)@R('z', 80)@R('x', 4)), (5, T(2.2, .1, 1.5)@R('z', 5)@R('x', -4)), (6, T(-2.75, -1.35, 1.6)@R('z', 48)@R('y', 6)), (7, T(-3.3, 1.95, 1.62)@R('z', 33)@R('x', 8)), (0, T(1.2, -2.05, 2.2)@R('z', 75)@R('x', -6))], (5.0, 3.22), mu=.95, hold=.02, hold2=.06)
+add('kinkan', [(0, T(-1.55, 1.25, 1.1)@R('z', 30)@R('x', 72)), (1, T(1.45, 1.35, 1.1)@R('z', -40)@R('x', 80)), (2, T(-1.35, -1.35, 1.1)@R('z', 70)@R('x', 60)), (3, T(1.6, -1.2, 1.1)@R('z', 10)@R('x', 35)), (4, T(.05, .05, 3.0)@R('z', 25)@R('x', 65))], (3.2, 3.0))
+add('gobo', [(i % 7, T(-4.05+(i if i < 8 else i-8+.55)*1.15, r.normal()*.10, .55 if i < 8 else 1.6)@R('z', 90+4*r.normal()+(180 if r.random() < .5 else 0))@R('x', 360*r.random())) for i in range(14)], (4.55, 1.95), mu=.95, hold=.02, hold2=.06, gap=18)
+add('kinusaya', [(0, T(-.72, .1, .25)@R('z', 84)@R('x', 6)), (1, T(.62, -.15, .3)@R('z', 98)@R('x', -4)), (2, T(-.15, .25, .75)@R('z', 78)@R('x', 10)), (3, T(.35, -.2, 1.15)@R('z', 104)@R('x', -8)), (4, T(-.2, .05, 1.6)@R('z', 90)@R('x', 4))], (1.35, 3.0), mu=.9, hold=.02, hold2=.05)
 add('shiitake', [(0, T(-2.45, 1.75, .35)), (1, T(2.5, 1.7, .35)@R('z', 30)), (2, T(-2.35, -1.55, 1.3)@R('x', 20)@R('y', -4)@R('z', 40)), (3, T(2.45, -1.5, 1.3)@R('x', 19)@R('y', 5)@R('z', 20)), (4, T(.1, .3, 2.5)@R('x', 14)@R('z', 70))], (5.1, 4.2))
 def items(n): it = D[n]['it']; return it() if callable(it) else it
 def solid(m, h=.055, shell=.05, pad=.35):
@@ -35,12 +38,15 @@ def solid(m, h=.055, shell=.05, pad=.35):
     d = cKDTree(p).query(g, workers=-1)[0].reshape(n); lab, _ = label(d > shell); out = lab == lab[0, 0, 0]; e = distance_transform_edt(~out)*h; return lo, h, np.where(out, d-shell*.5, -np.maximum(e-h*.5, .0)-shell*.5).astype(np.float32)
 def proxy(F):
     from skimage.measure import marching_cubes; lo, h, Dd = F; v, f, _, _ = marching_cubes(Dd, 0.); return outward(Mesh(v*h+lo, f))
+def shell(m):
+    """a prawn rests on its shell and tail; soft legs and feelers give way"""
+    from scipy.sparse import coo_matrix; from scipy.sparse.csgraph import connected_components; n = len(m.V); l = connected_components(coo_matrix((np.ones(2*len(m.F)), (np.r_[m.F[:, 0], m.F[:, 1]], np.r_[m.F[:, 1], m.F[:, 2]])), shape=(n, n)), directed=False)[1]; keep = np.bincount(l)[l] >= 10000; f = m.F[keep[m.F[:, 0]]]; u, i = np.unique(f, return_inverse=True); return Mesh(m.V[u], i.reshape(-1, 3))
 def body(n, k):
     """(closed light mesh for contact, its distance field), kept on disk"""
     p = f'{O3}/{n}_{k}_body.pkl'
     if not os.path.exists(p):
         mod = importlib.import_module(n)
-        if getattr(mod, 'OPEN', 0) or n in ('namasu', 'kinton', 'konbumaki'): F = solid(src(n, k) if n != 'ebi' else mod.piece(k, False)); m = proxy(F)
+        if getattr(mod, 'OPEN', 0) or n in ('namasu', 'kinton', 'konbumaki'): F = solid(src(n, k) if n != 'ebi' else shell(src(n, k))); m = proxy(F)
         else: m = lowmesh(n, k, mod.TRIS); F = field(m)
         pickle.dump((m, F), open(p, 'wb'))
     return pickle.load(open(p, 'rb'))
