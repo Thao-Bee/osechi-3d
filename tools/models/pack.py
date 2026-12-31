@@ -39,10 +39,12 @@ class Glb:
     def tex(s, data):
         s.j['images'].append(dict(bufferView=s.view(data), mimeType='image/webp')); s.j['textures'].append(dict(sampler=0, extensions=dict(EXT_texture_webp=dict(source=len(s.j['images'])-1)))); return len(s.j['textures'])-1
     def mat(s, name, **k): s.j['materials'].append(dict(name=name, **k)); return len(s.j['materials'])-1
-    def prim(s, name, V, N, F, AO, mat, U=None, C=None):
+    def prim(s, name, V, N, F, AO, mat, U=None, C=None, LM=None):
         a = dict(POSITION=s.acc(yup(V).astype(np.float32), 'VEC3', 5126, 34962, mm=True), NORMAL=s.acc(yup(N).astype(np.float32), 'VEC3', 5126, 34962))
         if U is not None: a['TEXCOORD_0'] = s.acc(np.stack([U[:, 0], 1-U[:, 1]], 1).astype(np.float32), 'VEC2', 5126, 34962)
-        o = np.zeros((len(V), 4), np.uint8); o[:, :2] = np.clip(AO*255+.5, 0, 255); o[:, 3] = 255; a['_AO'] = s.acc(o, 'VEC4', 5121, 34962, True)
+        
+        # AO: (n,2) occlusion alone/in the box; LM: two (n,3) lights. packed as rgb = sqrt(light/3), a = occlusion
+        for nm, L, k in (('_LA', LM[0], 0), ('_LB', LM[1], 1)): o = np.zeros((len(V), 4), np.uint8); o[:, :3] = np.clip(np.sqrt(np.clip(L, 0, 3)/3)*255+.5, 0, 255); o[:, 3] = np.clip(AO[:, k]*255+.5, 0, 255); a[nm] = s.acc(o, 'VEC4', 5121, 34962, True)
         if C is not None: a['COLOR_0'] = s.acc(np.c_[C, np.ones(len(C))].astype(np.float32), 'VEC4', 5126, 34962)
         s.j['meshes'].append(dict(name=name, primitives=[dict(attributes=a, indices=s.acc(F.astype(np.uint32).ravel(), 'SCALAR', 5125, 34963), material=mat)]))
         s.j['nodes'].append(dict(name=name, mesh=len(s.j['meshes'])-1)); s.j['scenes'][0]['nodes'].append(len(s.j['nodes'])-1)

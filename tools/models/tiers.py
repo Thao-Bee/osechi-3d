@@ -57,7 +57,7 @@ def leaf(L, W, seed=0, bend=.15, cup=.18, kind='bamboo', nu=60, nv=17):
         w = W*np.sin(np.pi*np.clip(u, 0, 1)**(.62 if kind == 'bamboo' else .8))**(.75)*(v*2-1)+0*u; x = (u-.5)*L
         return np.stack([x, w, cup*(np.abs(v*2-1)**1.5)*W-bend*L*(u-.45)**2*2+.02*np.sin(u*14+v*5+seed)], 1)
     m = surf(f, nu, nv); v = (m.v-.5)*2; vein = .5+.5*np.sin(v*(38 if kind == 'bamboo' else 9)+(0 if kind == 'bamboo' else m.u*60*np.sign(v)*0)); mid = np.exp(-(v/.06)**2)
-    c = mix(srgb('#1f7a1c'), srgb('#58b52a'), np.clip(.35+.25*vein+.7*fbm(m.V, .7, 3, seed=seed), 0, 1)); c = mix(c, srgb('#b9dc6a'), .7*mid); m.C = c; m.R[:] = .4; return m
+    c = mix(srgb('#1c4a18'), srgb('#467f2b'), np.clip(.35+.25*vein+.7*fbm(m.V, .7, 3, seed=seed), 0, 1)); c = mix(c, srgb('#93b063'), .7*mid); m.C = c; m.R[:] = .4; return m
 def nanten(seed, sc=1.):
     r = np.random.default_rng(seed); ms = []; st = tube(spline([(0, 0, 0), (1.4, .1, .35), (2.9, -.1, .4), (4.2, .1, .25)], 24), np.linspace(.055, .03, 24), nv=6); st.C[:] = srgb('#7a3b22'); ms.append(st)
     for i, (x, sd) in enumerate([(1.0, 1), (1.3, -1), (2.0, 1), (2.3, -1), (3.0, 1), (3.3, -1), (4.2, 0)]):
@@ -74,7 +74,7 @@ def snowpea(seed):
         return np.stack([x, w*np.cos(a)+.10*x*x*.35, t*np.sin(a)*w/.72], 1)
     m = surf(f, 56, 22, wrap_v=True); 
     if np.mean(np.einsum('ij,ij->i', m.normals(), m.V*[0, 0, 1])) < 0: m.F = m.F[:, ::-1]
-    m.C = mix(srgb('#3f9a1e'), srgb('#86cc3c'), np.clip(.5+.8*fbm(m.V, 1.1, 3, seed=seed), 0, 1)); m.R[:] = .35; return m
+    m.C = mix(srgb('#477a24'), srgb('#79a63f'), np.clip(.5+.8*fbm(m.V, 1.1, 3, seed=seed), 0, 1)); m.R[:] = .35; return m
 
 C6 = 6.6
 LAYOUT = {

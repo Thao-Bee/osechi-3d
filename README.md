@@ -1,6 +1,6 @@
 # Osechi 3D
 
-Website 3D giới thiệu osechi, mâm cỗ năm mới của Nhật. Người xem mở hộp ba tầng, lấy từng món ra, xoay và phóng to, rồi đọc ý nghĩa của món đó bằng tiếng Nhật, tiếng Việt hoặc tiếng Anh.
+Website 3D giới thiệu osechi, mâm cỗ năm mới của Nhật. Người xem ngắm ba hộp đầy món, chọn một hộp, lấy từng món ra, xoay và phóng to, rồi đọc ý nghĩa của món đó bằng tiếng Nhật, tiếng Việt hoặc tiếng Anh.
 
 An interactive 3D showcase of osechi in Japanese, Vietnamese and English. Static site, no build step: serve the folder as is. English notes are at the end.
 
@@ -33,10 +33,11 @@ Sau đó mở `http://localhost:8000`.
 
 | Muốn sửa | Tệp |
 | --- | --- |
-| Tên món, ý nghĩa, lời giới thiệu, nguồn tham khảo (cả 3 ngôn ngữ), màu nền từng món | `js/text.js` |
+| Tên món, ý nghĩa, lời giới thiệu, nguồn tham khảo (cả 3 ngôn ngữ), màu vòng tròn sau từng món | `js/text.js` |
 | Vị trí từng món trong hộp | `js/layout.js` |
 | Màu sắc, chữ, bố cục | `css/style.css` |
-| Ánh sáng, chất liệu | `js/looks.js` |
+| Chất liệu, độ bóng | `js/looks.js` |
+| Đèn phản chiếu (phải tính lại ánh sáng nếu đổi) | `js/rig.js` |
 | Chuyển động, góc nhìn | `js/world.js` |
 
 Bộ chữ trong `fonts/` đã được cắt gọn, chỉ gồm những ký tự trang đang dùng. Nếu thêm chữ Hán mới, chạy lại `tools/models/fonts.py`, nếu không chữ đó sẽ hiện bằng phông của máy.
@@ -72,11 +73,11 @@ Phần mềm và phông chữ đi kèm:
 
 - three.js (MIT), meshoptimizer (MIT): giấy phép trong `vendor/`
 - qrcode-generator (MIT): ghi trong `vendor/qrcode.js`
-- Dela Gothic One, Zen Kaku Gothic New, Be Vietnam Pro (SIL Open Font License 1.1): giấy phép trong `fonts/`
+- Shippori Mincho B1, Noto Serif Display, Zen Kaku Gothic New, Be Vietnam Pro (SIL Open Font License 1.1): giấy phép trong `fonts/`
 
 ## English notes
 
 - Plain HTML, CSS and JavaScript modules with three.js. No build step. Host the folder on any static host; all paths are relative.
 - Needs WebGL 2. Without it, the page becomes an illustrated list with the same texts (try `?flat`).
 - `qr.html` makes the QR code from the address it is opened at.
-- `tools/models` holds the Blender Python scripts (`pip install bpy numpy scipy scikit-image trimesh embreex pillow fonttools brotli`) that sculpt the dishes, bake colour, roughness and normal maps, and write raw GLB files. `tools/npm` compresses the models and bundles the used parts of three.js. `tools/shot` holds the browser checks and the dish pictures. Set `OSECHI` to a work folder that holds the scripts from `tools/models`, a `site` folder with this site, and an `out/raw` folder.
+- `tools/models` holds the Blender Python scripts (`pip install bpy numpy scipy scikit-image trimesh embreex pillow fonttools brotli`) that sculpt the dishes (`v2a.py`, `v2b.py`, `garnish.py`), bake colour, roughness and normal maps, then pack the boxes, path trace the light with Cycles and write raw GLB files (`tiers2.py 1|2|3|lid`). `layout.py` writes the positions. `tools/npm` compresses the models and bundles the used parts of three.js. `tools/shot` holds the browser checks and the dish pictures. Set `OSECHI` to a work folder that holds the scripts from `tools/models`, a `site` folder with this site, and an `out/raw` folder.

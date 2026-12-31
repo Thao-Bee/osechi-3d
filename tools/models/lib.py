@@ -188,6 +188,16 @@ def decimate(m, tris):
     V = np.empty(len(me.vertices)*3, np.float32); me.vertices.foreach_get('co', V); me.calc_loop_triangles()
     F = np.empty(len(me.loop_triangles)*3, np.int32); me.loop_triangles.foreach_get('vertices', F)
     bpy.data.objects.remove(ob); return Mesh(V.reshape(-1, 3), F.reshape(-1, 3))
+def refine(m, maxlen, it=4):
+    import bmesh
+    bm = bmesh.new(); me = bpy.data.meshes.new('r'); me.from_pydata(m.V.tolist(), [], m.F.tolist()); bm.from_mesh(me)
+    for _ in range(it):
+        es = [e for e in bm.edges if e.calc_length() > maxlen]
+        if not es: break
+        bmesh.ops.subdivide_edges(bm, edges=es, cuts=1); bmesh.ops.triangulate(bm, faces=bm.faces[:])
+    bm.to_mesh(me); bm.free(); me.calc_loop_triangles()
+    V = np.empty(len(me.vertices)*3, np.float32); me.vertices.foreach_get('co', V); F = np.empty(len(me.loop_triangles)*3, np.int32); me.loop_triangles.foreach_get('vertices', F); bpy.data.meshes.remove(me)
+    return Mesh(V.reshape(-1, 3), F.reshape(-1, 3))
 def _mat(attr=None, img=None):
     mt = bpy.data.materials.new('m'); mt.use_nodes = True; nt = mt.node_tree; nt.nodes.clear()
     o = nt.nodes.new('ShaderNodeOutputMaterial'); e = nt.nodes.new('ShaderNodeEmission'); nt.links.new(e.outputs[0], o.inputs[0])
@@ -198,7 +208,7 @@ def _mat(attr=None, img=None):
     return mt
 def enc(x): x = np.clip(x, 0, 1); return np.where(x <= .0031308, x*12.92, 1.055*x**(1/2.4)-.055)
 
-def finish_dish(name, variants, placements, tris, tex=1024, cage=.12, angle=60, extras=None, lows=None):
+def finish_dish(name, variants, placements, tris, tex=1024, cage=.12, angle=60, extras=None, lows=None, maxlen=.45):
     """variants: dense Mesh list; placements: [(variant index, 4x4)]; tris: int or list.
     Writes OUT/<name>.pkl with the placed light mesh + textures as PNG."""
     from PIL import Image
@@ -206,7 +216,7 @@ def finish_dish(name, variants, placements, tris, tex=1024, cage=.12, angle=60, 
     his = []; los = []; off = []; x = 0
     for k, (m, t) in enumerate(zip(variants, tris)):
         w = m.V.max(0)-m.V.min(0); M = T(x-m.V[:, 0].min(), 0, 0); x += w[0]+1.; off.append(M)
-        his.append(m.xf(M)); los.append((lows[k] if lows else decimate(m, t)).xf(M))
+        his.append(m.xf(M)); los.append((lows[k] if lows else (refine(decimate(m, t), maxlen) if maxlen else decimate(m, t))).xf(M))
     hi = to_bl(join(his), 'hi'); lo = to_bl(join(los), 'lo', False)
     sel(lo); bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT')
     bpy.ops.uv.smart_project(angle_limit=math.radians(angle), island_margin=.006, area_weight=0., scale_to_bounds=False)

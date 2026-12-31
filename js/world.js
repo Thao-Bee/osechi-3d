@@ -1,46 +1,45 @@
-// The 3D stage: box, dishes, camera moves, picking.
+// The 3D stage: three boxes, dishes, camera moves, picking.
 import * as THREE from 'three';
 import { GLTFLoader, OrbitControls, MeshoptDecoder } from 'three';
 import { makeStudio, food, shared, loadLid } from './looks.js';
 import { LAYOUT } from './layout.js';
-import { DISHES, freeRect, progress, go, labelFor, turned, body } from './main.js';
+import { DISHES, freeRect, progress, go, turned, hover, body } from './main.js';
 
-const TIER_H = 5.6, LIFT = 46, calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
+const H = 5.2, calm = matchMedia('(prefers-reduced-motion:reduce)').matches, RAD = Math.PI / 180;
 const ease = x => x < .5 ? 4 * x * x * x : 1 - (-2 * x + 2) ** 3 / 2, out = x => 1 - (1 - x) ** 3;
-// best side of each dish: turn, height of the camera, zoom
-const POSE = { tazukuri: [30, 42], datemaki: [152, 40], konbumaki: [28, 26], kazunoko: [24, 40], kuromame: [20, 42], kinton: [20, 38], kamaboko: [22, 28], ebi: [18, 48], buri: [200, 44], namasu: [20, 40], renkon: [24, 26], satoimo: [24, 30], kuwai: [16, 22], ninjin: [16, 52], shiitake: [16, 46] };
+// best side of each dish: turn, height of the camera
+const POSE = { tazukuri: [18, 46], datemaki: [30, 40], konbumaki: [14, 34], kazunoko: [12, 46], kuromame: [18, 46], kinton: [18, 44], kamaboko: [-16, 38], ebi: [100, 50], buri: [14, 42], namasu: [16, 42], renkon: [34, 34], satoimo: [14, 40], kuwai: [14, 26], ninjin: [12, 54], shiitake: [12, 48] };
+// where the three boxes and the lid stand: [x, y, z, turn]
+const SET = {
+  closed: { lid: [0, 3 * H, 0, 0], tier: [[0, 2 * H, 0, 0], [0, H, 0, 0], [0, 0, 0, 0]] },
+  wide: { lid: [20.5, 0, -15.5, -14], tier: [[-1.5, 0, -14, 9], [-12.6, 0, 9.4, 9], [11.4, 0, 7.4, 9]] },
+  tall: { lid: [60, 0, -40, 0], tier: [[-5.4, 0, -21.5, 9], [5.0, 0, 1.2, 9], [-4.2, 0, 24, 9]] }
+};
 
 export async function start({ view }) {
-  const canvas = document.getElementById('stage'), labels = document.getElementById('labels'), small = Math.min(innerWidth, innerHeight) < 700;
+  const canvas = document.getElementById('stage'), small = Math.min(innerWidth, innerHeight) < 700;
   const R = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' });
-  R.toneMapping = THREE.NeutralToneMapping; R.toneMappingExposure = 1.04; R.shadowMap.enabled = true; R.shadowMap.type = THREE.VSMShadowMap; R.shadowMap.autoUpdate = false;
-  const scene = new THREE.Scene(); scene.environment = makeStudio(R); scene.environmentIntensity = .98;
-  const cam = new THREE.PerspectiveCamera(28, 1, 1, 400), ctl = new OrbitControls(cam, canvas);
-  ctl.enableDamping = true; ctl.dampingFactor = .07; ctl.enablePan = false; ctl.rotateSpeed = .85; ctl.autoRotateSpeed = 1.1;
-  const sun = new THREE.DirectionalLight(0xfff1dc, 1.95); sun.castShadow = true; sun.shadow.mapSize.setScalar(768); sun.shadow.radius = 9; sun.shadow.blurSamples = 14; sun.shadow.normalBias = .06; sun.shadow.bias = -.0006; scene.add(sun, sun.target);
-  const floor = new THREE.Mesh(new THREE.PlaneGeometry(400, 400).rotateX(-Math.PI / 2), new THREE.ShadowMaterial({ opacity: .26, color: 0x1a0500 })); floor.receiveShadow = true; floor.position.y = -.02; scene.add(floor);
-  // soft pool of shade where things touch the ground
-  const blob = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({ transparent: true, depthWrite: false,
-    vertexShader: 'varying vec2 u;void main(){u=uv*2.-1.;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-    fragmentShader: 'varying vec2 u;float h(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}void main(){float r=clamp(1.-length(u),0.,1.);float a=.60*r*r*(3.-2.*r)+(h(gl_FragCoord.xy)-.5)/200.;gl_FragColor=vec4(.05,.012,0.,max(a,0.));}' })); blob.position.y = -.01; scene.add(blob);
+  R.toneMapping = THREE.CustomToneMapping; R.toneMappingExposure = 1.12;
+  const scene = new THREE.Scene(); scene.environment = makeStudio(R);
+  const cam = new THREE.PerspectiveCamera(26, 1, 2, 600), ctl = new OrbitControls(cam, canvas);
+  ctl.enableDamping = true; ctl.dampingFactor = .07; ctl.enablePan = false; ctl.rotateSpeed = .85; ctl.autoRotateSpeed = 1.0;
 
   /* ----- models ----- */
   const L = new GLTFLoader(); L.setMeshoptDecoder(MeshoptDecoder);
   // pictures inside the models go through an <img>, since some hosts don't let a page fetch blob: addresses
   L.register(parser => { parser.textureLoader = { isImageBitmapLoader: true, load(url, done, _, fail) { const i = new Image(); i.onload = () => createImageBitmap(i, { imageOrientation: 'none', premultiplyAlpha: 'none', colorSpaceConversion: 'none' }).then(done, () => done(i)); i.onerror = fail; i.src = url; } }; return { name: 'img_textures' }; });
-  const box = new THREE.Group(), tiers = [0, 1, 2].map(i => { const g = new THREE.Group(); g.position.y = (2 - i) * TIER_H; box.add(g); return g; }), lid = new THREE.Group(); lid.position.y = 3 * TIER_H; box.add(lid); scene.add(box);
-  const load = async (n, tries = 2) => { try { const g = (await L.loadAsync(`models/${n}.glb`)).scene; g.traverse(o => { if (o.isMesh) { o.material = food(o.material, n); o.castShadow = o.receiveShadow = true; } }); return g; } catch (e) { if (tries) { await new Promise(r => setTimeout(r, 700)); return load(n, tries - 1); } throw e; } };
-  const dishes = {}, inside = [];   // what sits in the boxes; only drawn for the open tier
-  const reveal = (...on) => { for (const o of inside) if (o.userData.tier) o.visible = on.includes(o.userData.tier); };
-  const place = (o, p) => { o.position.set(p.x, p.y, p.z); o.rotation.set(0, p.r * Math.PI / 180, 0); o.scale.setScalar(p.s); };
+  const tiers = [0, 1, 2].map(() => new THREE.Group()), lid = new THREE.Group(), units = [lid, ...tiers]; scene.add(...units);
+  const load = async (n, tries = 2) => { try { const g = (await L.loadAsync(`models/${n}.glb`)).scene; g.traverse(o => { if (o.isMesh) { o.material = food(o.material, n); if (o.material.uniforms?.k) { g.userData.shade = o; o.renderOrder = -1; o.raycast = () => {}; } } }); return g; } catch (e) { if (tries) { await new Promise(r => setTimeout(r, 700)); return load(n, tries - 1); } throw e; } };
+  const dishes = {}, place = (o, p) => { o.position.set(p.x, p.y, p.z); o.rotation.set(0, p.r * RAD, 0); o.scale.setScalar(p.s); };
   const addDish = async d => {
-    const g = await load(d.id), p = LAYOUT[d.id], h = new THREE.Group(); h.add(g); place(h, p); h.userData.id = d.id; h.userData.tier = d.tier; tiers[d.tier - 1].add(h); inside.push(h); h.visible = state ? state.mode === 'tier' && state.tier === d.tier : false;
-    const b = new THREE.Box3().setFromObject(g), s = b.getSize(new THREE.Vector3()), c = b.getCenter(new THREE.Vector3());
-    dishes[d.id] = { d, h, g, home: p, size: s, mid: c, r: Math.hypot(s.x, s.y, s.z) / 2, tier: tiers[d.tier - 1] };
-    for (const q of p.also || []) { const e = new THREE.Group(); e.add(g.clone()); place(e, q); e.userData.id = d.id; e.userData.tier = d.tier; tiers[d.tier - 1].add(e); inside.push(e); e.visible = h.visible; }
-    const l = document.createElement('button'); l.type = 'button'; l.onclick = () => go(d.id); l.onpointerenter = () => l.classList.add('hot'); l.onpointerleave = () => l.classList.remove('hot'); dishes[d.id].label = l; labels.append(l); if (state) relabel(); wake(30);
+    const g = await load(d.id), p = LAYOUT[d.id], h = new THREE.Group(), sh = g.userData.shade; sh.visible = false; h.add(g); place(h, p); h.userData.id = d.id; tiers[d.tier - 1].add(h);
+    const b = new THREE.Box3(); g.children.forEach(c => { if (c !== sh) b.expandByObject(c); }); const s = b.getSize(new THREE.Vector3()), c = b.getCenter(new THREE.Vector3());
+    const k = dishes[d.id] = { d, h, g, sh, home: p, size: s, mid: c, tier: tiers[d.tier - 1], more: [], up: 0, to: 0 };
+    for (const q of p.also || []) { const e = new THREE.Group(), x = g.clone(); x.traverse(o => { if (o.material?.uniforms?.k) o.visible = false; }); e.add(x); place(e, q); e.userData.id = d.id; e.userData.y = q.y; tiers[d.tier - 1].add(e); k.more.push(e); }
+    wake(4);
   };
-  let state = null, cur = null, tw = null, frames = 0, last = 0, busy = false;
+  let state = null, cur = null, tw = null, frames = 0, last = 0, busy = false, spread = false;
+  const tallScreen = () => { const f = freeRect(); return f.w < f.h * .95; };
 
   /* ----- camera ----- */
   const C = { az: .6, el: .5, d: 90, x: 0, y: 8, z: 0, ox: 0, oy: 0 };
@@ -50,88 +49,93 @@ export async function start({ view }) {
   /* distance at which a w×h (cm, as seen) subject fills the free part of the screen */
   const fit = (w, h, f, pad = 1) => { const px = Math.min(f.w / w, f.h / h) * pad; return innerHeight / px / (2 * Math.tan(cam.fov * Math.PI / 360)); };
   function goal(v) {
-    const f = freeRect(), g = { ox: innerWidth / 2 - (f.x + f.w / 2), oy: innerHeight / 2 - (f.y + f.h / 2) }, tall = f.w < f.h;
-    if (v.mode === 'home') { const e = tall ? .50 : .42; return { ...g, oy: g.oy - f.h * (tall ? .10 : .07), az: .62, el: e, d: fit(33, 34, f, tall ? 1.04 : .76), x: 0, y: 8.6, z: 0 }; }
-    if (v.mode === 'tier') { const e = tall ? 1.12 : .96; return { ...g, oy: g.oy - f.h * (tall ? .07 : .06), az: 0, el: e, d: fit(tall ? 24.5 : 27, tall ? 27 : 27, f, tall ? .98 : 1 - .07 * (3 - v.tier)), x: 0, y: (3 - v.tier) * TIER_H + 3 - (tall ? 0 : 1.1 * (3 - v.tier)), z: 0 }; }
-    const k = dishes[v.dish.id], p = POSE[v.dish.id], el = p[1] * Math.PI / 180, w = Math.hypot(k.size.x, k.size.z) * .93, h = k.size.y * Math.cos(el) + w * Math.sin(el) * .92;
-    return { ...g, oy: g.oy - f.h * (tall ? .07 : .08), az: p[0] * Math.PI / 180, el, d: fit(w, h, f, tall ? .92 : .74), x: 0, y: k.size.y * .48, z: 0 };
+    const f = freeRect(), tall = tallScreen(), g = { ox: innerWidth / 2 - (f.x + f.w / 2), oy: innerHeight / 2 - (f.y + f.h / 2) };
+    if (v.mode === 'home' && !spread) return { ...g, az: .55, el: .46, d: fit(33, 31, f, .9), x: 0, y: 8, z: 0 };
+    if (v.mode === 'home') return tall ? { ...g, az: 0, el: 57 * RAD, d: fit(37, 66, f, 1), x: 0, y: 1, z: 2 } : { ...g, az: 0, el: 50 * RAD, d: fit(55, 45, f, .98), x: .6, y: 1, z: -1.5 };
+    if (v.mode === 'tier') return { ...g, az: 0, el: (tall ? 66 : 57) * RAD, d: fit(tall ? 23.4 : 25, tall ? 23.6 : 24, f, tall ? .98 : .97), x: 0, y: 3.2, z: .5 };
+    const k = dishes[v.dish.id], p = POSE[v.dish.id], el = p[1] * RAD, a = p[0] * RAD, w = Math.abs(k.size.x * Math.cos(a)) + Math.abs(k.size.z * Math.sin(a)), dp = Math.abs(k.size.x * Math.sin(a)) + Math.abs(k.size.z * Math.cos(a)), h = k.size.y * Math.cos(el) + dp * Math.sin(el);
+    return { ...g, az: a, el, d: fit(w * 1.04, h * 1.04, f, tall ? .86 : .72), x: 0, y: k.size.y * .46, z: 0 };
   }
   const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
 
   /* ----- choreography ----- */
   const V = () => new THREE.Vector3(), Q = () => new THREE.Quaternion();
-  function show(v) {
+  function seat(v) {   // target of the lid and each box
+    if (v.mode === 'home') { const s = SET[spread ? (tallScreen() ? 'tall' : 'wide') : 'closed']; return [s.lid, ...s.tier].map((p, i) => ({ p, on: i > 0 || !spread || !tallScreen() })); }
+    return [0, 1, 2, 3].map(i => i === v.tier && v.mode === 'tier' ? { p: [0, 0, 0, 0], on: true } : { p: [i === v.tier ? -70 : i === 0 ? 70 : (i - v.tier) * 62, 0, i === 0 ? -50 : 0, 0], on: false });
+  }
+  function show(v, first = !state) {
     if (v.mode === 'dish' && !dishes[v.dish.id]) { waiting = v; return; }
-    waiting = null; if (state) read();
-    reveal(v.mode === 'home' ? 0 : v.tier, state && state.mode !== 'home' ? state.tier : 0, v.mode === 'home' ? 1 : 0);
+    waiting = null; if (!first) read(); lift(null);
     const from = { ...C }, to = goal(v); to.az = from.az + wrap(to.az - from.az);
-    const items = [], next = v.mode === 'dish' ? dishes[v.dish.id] : null;
-    const move = (o, fn, a = 0, b = 1) => items.push({ fn, a, b });
-    // stack of tiers
-    const open = v.mode === 'home' ? 0 : v.tier, first = !state;
-    [lid, ...tiers].forEach((o, i) => { const rest = i ? (3 - i) * TIER_H : 3 * TIER_H, up = i < open, y1 = up ? rest + LIFT : rest, y0 = o.position.y; if (!up) o.visible = true; if (first) { o.position.y = y1; o.visible = !up; return; } if (Math.abs(y1 - y0) > .01) { o.visible = true; const seq = up ? i * .10 : (open - i) * .06; move(o, k => { o.position.y = y0 + (y1 - y0) * ease(k); if (k === 1) o.visible = !up; }, Math.min(seq, .35), 1); } });
-    // whole box steps aside while one dish is out
-    const bx = box.position.x, bx1 = next ? -95 : 0; if (next || bx) box.visible = true;
-    if (bx !== bx1) move(box, k => { box.position.x = bx + (bx1 - bx) * ease(k); if (k === 1) box.visible = !next; }, 0, next ? .9 : .8); else box.visible = !next;
-    // previous dish goes home
-    if (cur && cur !== next) { const p = cur, swap = !!next, a = p.h.position.clone(), s0 = p.h.scale.x; if (swap) { move(p, k => { p.h.position.set(a.x - 60 * ease(k), a.y, a.z); if (k === 1) back(p); }, 0, .62); } else { const q0 = p.h.quaternion.clone(); move(p, k => { const w = V(), wq = Q(); dummy(p); D.getWorldPosition(w); D.getWorldQuaternion(wq); const e = ease(k); p.h.position.lerpVectors(a, w, e); p.h.position.y += Math.sin(Math.PI * k) * 9; p.h.quaternion.slerpQuaternions(q0, wq, e); p.h.scale.setScalar(s0 + (p.home.s - s0) * e); if (k === 1) back(p); }, 0, 1); } }
+    const items = [], next = v.mode === 'dish' ? dishes[v.dish.id] : null, move = (fn, a = 0, b = 1) => items.push({ fn, a, b });
+    const opening = v.mode === 'home' && state?.mode === 'home' && units[1].position.y > 1;
+    seat(v).forEach(({ p, on }, i) => {
+      const o = units[i], a = [o.position.x, o.position.y, o.position.z, o.rotation.y], b = [p[0], p[1], p[2], p[3] * RAD]; if (o.children[0]?.userData.shade) o.children[0].userData.shade.visible = false;
+      const land = () => { o.visible = on; const s = o.children[0]?.userData.shade; if (s) { s.visible = b[1] < .1 && on; } };
+      if (first) { o.position.set(...b.slice(0, 3)); o.rotation.y = b[3]; land(); return; }
+      if (Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) < .01) { o.visible = on; land(); return; }
+      if (!on && !o.visible) { o.position.set(...b.slice(0, 3)); o.rotation.y = b[3]; return; }
+      if (!o.visible) { o.visible = true; if (state.mode === 'dish' && v.mode === 'tier') { a[0] = -70; a[2] = 0; } }
+      const s = opening ? [0, .12, .24, .34][i] : 0;
+      move(k => { const e = ease(k); o.position.set(a[0] + (b[0] - a[0]) * e, a[1] + (b[1] - a[1]) * (opening ? ease(Math.max(0, (k - .35) / .65)) : e) + (opening ? Math.sin(Math.PI * k) * (i ? 3 : 9) : 0), a[2] + (b[2] - a[2]) * e); o.rotation.y = a[3] + (b[3] - a[3]) * e; if (k === 1) land(); }, s, opening ? s + .62 : 1);
+    });
+    // the dish that was out goes home
+    if (cur && cur !== next) { const p = cur, a = p.h.position.clone(); p.sh.visible = false; if (next) move(k => { p.h.position.set(a.x - 60 * ease(k), a.y, a.z); if (k === 1) back(p); }, 0, .62); else { const q0 = p.h.quaternion.clone(), s0 = p.h.scale.x; move(k => { const w = V(), wq = Q(); p.tier.updateWorldMatrix(true, false); place(D, p.home); w.copy(D.position).applyMatrix4(p.tier.matrixWorld); p.tier.getWorldQuaternion(wq).multiply(D.quaternion); const e = ease(k); p.h.position.lerpVectors(a, w, e); p.h.position.y += Math.sin(Math.PI * k) * 9; p.h.quaternion.slerpQuaternions(q0, wq, e); p.h.scale.setScalar(s0 + (p.home.s - s0) * e); if (k === 1) back(p); }); } }
     if (next && next !== cur) {
-      const p = next, swap = !!cur && !!state && state.mode === 'dish'; scene.attach(p.h); p.h.visible = true; const e1 = new THREE.Vector3(-p.mid.x, -p.mid.y + p.size.y / 2, -p.mid.z), q1 = Q();
-      if (swap || first) { p.h.scale.setScalar(1); p.h.quaternion.copy(q1); p.h.position.set(e1.x + (first ? 0 : 60), e1.y, e1.z); if (!first) move(p, k => { p.h.position.x = e1.x + 60 * (1 - out(k)); }, .22, 1); }
-      else { const a = p.h.position.clone(), q0 = p.h.quaternion.clone(), s0 = p.h.scale.x; move(p, k => { const e = ease(k); p.h.position.lerpVectors(a, e1, e); p.h.position.y += Math.sin(Math.PI * k) * 8; p.h.quaternion.slerpQuaternions(q0, q1, e); p.h.scale.setScalar(s0 + (1 - s0) * e); }, 0, 1); }
+      const p = next, swap = !!cur; if (first) { units.forEach(u => u.updateWorldMatrix(true, false)); } scene.attach(p.h); p.h.visible = true; const e1 = new THREE.Vector3(-p.mid.x, -p.mid.y + p.size.y / 2, -p.mid.z), q1 = Q(), sh = () => { p.sh.visible = true; };
+      if (swap || first) { p.h.scale.setScalar(1); p.h.quaternion.copy(q1); p.h.position.set(e1.x + (first ? 0 : 60), e1.y, e1.z); if (first) sh(); else move(k => { p.h.position.x = e1.x + 60 * (1 - out(k)); if (k === 1) sh(); }, .22, 1); }
+      else { const a = p.h.position.clone(), q0 = p.h.quaternion.clone(), s0 = p.h.scale.x; move(k => { const e = ease(k); p.h.position.lerpVectors(a, e1, e); p.h.position.y += Math.sin(Math.PI * k) * 8; p.h.quaternion.slerpQuaternions(q0, q1, e); p.h.scale.setScalar(s0 + (1 - s0) * e); if (k === 1) sh(); }); }
     }
     cur = next; const u0 = shared.uBox.value, u1 = next ? 0 : 1; items.push({ a: .1, b: .9, fn: k => { shared.uBox.value = u0 + (u1 - u0) * k; } });
-    const c0 = shared.uBounce.value.clone(), c1 = new THREE.Color(getComputedStyle(body).getPropertyValue('--bg').trim()); items.push({ a: 0, b: 1, fn: k => shared.uBounce.value.lerpColors(c0, c1, k) });
-    // shadows follow the subject
-    const b0 = blob.scale.x, b1 = next ? Math.max(next.size.x, next.size.z) * 1.75 : 36; items.push({ a: 0, b: 1, fn: k => { const s = b0 + (b1 - b0) * k; blob.scale.set(s, 1, next ? s * (next.size.z / next.size.x) ** .6 : s); } });
-    const rr = next ? next.r * 1.25 : 19, cy = next ? next.size.y / 2 : 8; lightTo(rr, cy, v.mode !== 'dish' || (state && state.mode !== 'dish'));
     items.push({ a: 0, b: 1, fn: k => { const e = ease(k); for (const n in to) C[n] = from[n] + (to[n] - from[n]) * e; put(); offset(); } });
-    ctl.enabled = false; ctl.autoRotate = false; labels.classList.remove('on');
-    const done = () => { reveal(v.mode === 'home' ? 0 : v.tier); R.shadowMap.needsUpdate = true; lightTo(rr, cy, false); limits(v, to); ctl.enabled = true; ctl.update(); ctl.autoRotate = !calm && v.mode !== 'tier'; if (v.mode === 'tier') labels.classList.add('on'); busy = false; wake(3); };
-    const dur = calm || first ? 1 : v.mode === 'dish' && state.mode === 'dish' ? 850 : 1350; state = v; relabel(); busy = true; tw = { items, t0: 0, dur, done }; wake();
+    ctl.enabled = false; ctl.autoRotate = false;
+    const done = () => { limits(v, to); ctl.enabled = true; ctl.update(); ctl.autoRotate = !calm && v.mode === 'dish'; busy = false; if (v.mode === 'tier' && !waved && !calm) wave(v.tier); wake(3); };
+    const dur = calm || first ? 1 : opening ? 2200 : v.mode === 'dish' && state.mode === 'dish' ? 850 : 1250; state = v; busy = true; tw = { items, t0: 0, dur, done }; wake();
   }
-  let waiting = null; const D = new THREE.Object3D();
-  const dummy = p => { p.tier.add(D); place(D, p.home); D.updateWorldMatrix(true, false); };
-  const back = p => { p.tier.add(p.h); place(p.h, p.home); };
-  const lightTo = (r, y, wide) => { const q = wide ? Math.max(r, 26) : r, s = sun.shadow.camera; sun.target.position.set(0, y, 0); sun.position.set(-q * 1.25, y + q * 2.5, -q * .95); Object.assign(s, { left: -q, right: q, top: q, bottom: -q, near: q * .4, far: q * 6 }); s.updateProjectionMatrix(); R.shadowMap.needsUpdate = true; };
+  let waiting = null, waved = false; const D = new THREE.Object3D();
+  const back = p => { p.tier.add(p.h); place(p.h, p.home); p.up = p.to = 0; };
+  // dishes rise a little under the pointer, and once in a row to show that they can be taken out
+  const lift = id => { for (const k in dishes) dishes[k].to = k === id ? 1 : 0; wake(2); };
+  const wave = n => { waved = true; DISHES.filter(d => d.tier === n).forEach((d, i) => { setTimeout(() => { if (state?.mode === 'tier' && !busy && dishes[d.id]) { dishes[d.id].to = .8; wake(2); } }, 150 + i * 130); setTimeout(() => { if (dishes[d.id] && hot !== d.id) { dishes[d.id].to = 0; wake(2); } }, 420 + i * 130); }); };
   const limits = (v, g) => {
-    ctl.minAzimuthAngle = -Infinity; ctl.maxAzimuthAngle = Infinity; ctl.minPolarAngle = .02; ctl.maxPolarAngle = 1.53;
-    if (v.mode === 'tier') { ctl.minAzimuthAngle = -.8; ctl.maxAzimuthAngle = .8; ctl.minPolarAngle = .12; ctl.maxPolarAngle = 1.05; }
-    ctl.minDistance = g.d * (v.mode === 'home' ? .8 : .38); ctl.maxDistance = g.d * 1.25;
+    ctl.minAzimuthAngle = -Infinity; ctl.maxAzimuthAngle = Infinity; ctl.minPolarAngle = .02; ctl.maxPolarAngle = 1.5;
+    if (v.mode !== 'dish') { ctl.minAzimuthAngle = g.az - .7; ctl.maxAzimuthAngle = g.az + .7; ctl.minPolarAngle = .1; ctl.maxPolarAngle = v.mode === 'tier' ? 1.0 : 1.15; }
+    ctl.minDistance = g.d * (v.mode === 'home' ? .55 : .36); ctl.maxDistance = g.d * 1.2;
   };
-  function relabel() { for (const k in dishes) { const q = dishes[k]; q.label.replaceChildren(...labelFor(q.d).split('|').flatMap((w, i) => i ? [document.createElement('br'), w] : [w])); q.label.lang = document.documentElement.lang; q.label.hidden = !(state && state.mode === 'tier' && state.tier === q.d.tier); } }
-  const P = new THREE.Vector3();
-  function pins() { if (!state || state.mode !== 'tier') return; for (const k in dishes) { const q = dishes[k]; if (q.label.hidden) continue; P.set(0, Math.min(q.size.y * q.home.s, 4.5) * .9, 0).add(q.h.getWorldPosition(new THREE.Vector3())); P.z += Math.min(q.size.z, 6) * q.home.s * .30; P.project(cam); q.label.style.transform = `translate(${((P.x + 1) / 2 * innerWidth).toFixed(1)}px,${((1 - P.y) / 2 * innerHeight).toFixed(1)}px) translate(-50%,-50%)`; } }
 
   /* ----- picking ----- */
-  const ray = new THREE.Raycaster(), m2 = new THREE.Vector2(); let down = null;
-  const hit = e => { if (!state || state.mode !== 'tier' || busy) return null; m2.set(e.clientX / innerWidth * 2 - 1, 1 - e.clientY / innerHeight * 2); ray.setFromCamera(m2, cam); const g = tiers[state.tier - 1].children.filter(o => o.userData.id), h = ray.intersectObjects(g, true)[0]; let o = h?.object; while (o && !o.userData.id) o = o.parent; return o?.userData.id ?? null; };
+  const ray = new THREE.Raycaster(), m2 = new THREE.Vector2(); let down = null, hot = null, ht = 0;
+  const cast = (e, objs) => { m2.set(e.clientX / innerWidth * 2 - 1, 1 - e.clientY / innerHeight * 2); ray.setFromCamera(m2, cam); return ray.intersectObjects(objs, true).find(h => h.object.visible)?.object; };
+  const hit = e => { if (busy || !state) return null; if (state.mode === 'home') { let o = cast(e, spread ? tiers : units); while (o && !units.includes(o)) o = o.parent; return o ? 'tier-' + Math.max(1, units.indexOf(o)) : null; } if (state.mode !== 'tier') return null; let o = cast(e, tiers[state.tier - 1].children.filter(c => c.userData.id)); while (o && !o.userData.id) o = o.parent; return o?.userData.id ?? null; };
   canvas.addEventListener('pointerdown', e => { down = [e.clientX, e.clientY]; });
-  canvas.addEventListener('pointerup', e => { if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 8) return; if (state?.mode === 'home' && !busy) { document.getElementById('open').click(); return; } const id = hit(e); if (id) go(id); });
-  let hot = null, ht = 0; canvas.addEventListener('pointermove', e => { if (e.pointerType !== 'mouse' || e.buttons || performance.now() - ht < 60) return; ht = performance.now(); const id = hit(e); if (id !== hot) { if (hot) dishes[hot].label.classList.remove('hot'); if (id) dishes[id].label.classList.add('hot'); hot = id; canvas.classList.toggle('pick', !!id || state?.mode === 'home'); } });
+  canvas.addEventListener('pointerup', e => { if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 8) return; const id = hit(e); if (id && spread) { point(null); go(id); } });
+  const point = (id, e) => { if (id !== hot) { hot = id; canvas.classList.toggle('pick', !!id); if (state?.mode === 'tier') lift(id); } hover(id, e); };
+  canvas.addEventListener('pointermove', e => { if (e.pointerType !== 'mouse' || e.buttons || performance.now() - ht < 40) return; ht = performance.now(); point(hit(e), e); });
+  canvas.addEventListener('pointerleave', () => point(null));
   ctl.addEventListener('start', () => { ctl.autoRotate = false; turned(); wake(60); }); ctl.addEventListener('change', () => wake(2));
 
   /* ----- loop: only draws when something moves ----- */
-  function size() { const w = innerWidth, h = innerHeight; R.setPixelRatio(Math.min(devicePixelRatio || 1, small ? 2 : 1.75)); R.setSize(w, h, false); cam.aspect = w / h; if (state && !busy) { const g = goal(state); read(); C.ox = g.ox; C.oy = g.oy; C.d = g.d; put(); limits(state, g); ctl.update(); } offset(); wake(4); }
+  function size() { const w = innerWidth, h = innerHeight; R.setPixelRatio(Math.min(devicePixelRatio || 1, small ? 2 : 1.75)); R.setSize(w, h, false); cam.aspect = w / h; if (state && !busy) { if (state.mode === 'home') { offset(); show(state, true); return; } const g = goal(state); read(); C.ox = g.ox; C.oy = g.oy; C.d = g.d; C.y = g.y; put(); limits(state, g); ctl.update(); } offset(); wake(4); }
   let raf = 0; const wake = (n = 2) => { frames = Math.max(frames, n); if (!raf) raf = requestAnimationFrame(tick); };
   function tick(now) {
     raf = -1; const dt = Math.min((now - last) / 1000, .05); last = now;
-    if (tw) { R.shadowMap.needsUpdate = true; const q = tw; if (!q.t0) q.t0 = now; const x = Math.min((now - q.t0) / q.dur, 1); for (const i of q.items) { const k = Math.min(Math.max((x - i.a) / (i.b - i.a), 0), 1); if (i.last !== k) { i.last = k; i.fn(k); } } if (x === 1) { tw = null; q.done(); } frames = 2; }
+    if (tw) { const q = tw; if (!q.t0) q.t0 = now; const x = Math.min((now - q.t0) / q.dur, 1); for (const i of q.items) { const k = Math.min(Math.max((x - i.a) / (i.b - i.a), 0), 1); if (i.last !== k) { i.last = k; i.fn(k); } } if (x === 1) { tw = null; q.done(); } frames = 2; }
     else if (ctl.enabled) { ctl.update(dt); if (ctl.autoRotate && !document.hidden) frames = 2; }
-    R.render(scene, cam); pins(); raf = 0; if (--frames > 0 || tw) raf = requestAnimationFrame(tick);
+    if (!tw) for (const k in dishes) { const q = dishes[k]; if (q.up !== q.to && q !== cur) { q.up += (q.to - q.up) * Math.min(1, dt * 14); if (Math.abs(q.up - q.to) < .004) q.up = q.to; q.h.position.y = q.home.y + q.up * 1.1; for (const e of q.more) e.position.y = e.userData.y + q.up * 1.1; frames = Math.max(frames, 2); } }
+    R.render(scene, cam); raf = 0; if (--frames > 0 || tw) raf = requestAnimationFrame(tick);
   }
   let rs = 0; addEventListener('resize', () => { clearTimeout(rs); rs = setTimeout(size, 60); }); document.addEventListener('visibilitychange', () => wake(4));
 
-  /* ----- order of loading: closed box first, then the dishes of the tier in view ----- */
-  const tm = [performance.now()], mark = n => { if (location.search.includes('time')) console.log(n, Math.round(performance.now() - tm[0])); };
-  mark('start'); size(); await loadLid(); mark('lid');
-  const parts = await Promise.all([load('lid'), load('tier1'), load('tier2'), load('tier3')]); lid.add(parts[0]); parts.slice(1).forEach((g, i) => tiers[i].add(g));
-  shared.uBounce.value.set(getComputedStyle(body).getPropertyValue('--bg').trim());
-  mark('parts'); await R.compileAsync(scene, cam).catch(() => {}); mark('compiled');
-  const api = { show, get moving() { return !!tw || frames > 0; }, get ready() { return Object.keys(dishes).length === DISHES.length; }, dishes, C, R, scene, cam, ctl };
-  const order = [...DISHES].sort((a, b) => (a.id !== view.dish?.id) - (b.id !== view.dish?.id) || (a.tier !== view.tier) - (b.tier !== view.tier) || a.tier - b.tier), gate = view.mode === 'home' ? 7 : 1; let n = 0;
-  progress(.12);
-  const lane = async () => { while (order.length) { const d = order.shift(); await addDish(d); n++; mark(d.id); progress(Math.min(1, .12 + .88 * n / gate)); if (waiting && waiting.dish.id === d.id) { const w = waiting; show(w); } } };
-  Promise.all([lane(), lane(), lane()]).catch(e => { console.error(e); if (n < gate) document.getElementById('fail').hidden = false; });
+  /* ----- order of loading: the closed box first, then the dishes, then the box opens ----- */
+  const tm = performance.now(), mark = n => { if (location.search.includes('time')) console.log(n, Math.round(performance.now() - tm)); };
+  size(); await loadLid();
+  const parts = await Promise.all([load('lid'), load('tier1'), load('tier2'), load('tier3')]); parts.forEach((g, i) => units[i].add(g)); mark('boxes');
+  await R.compileAsync(scene, cam).catch(() => {}); mark('compiled');
+  const api = { show, lift, get busyNow() { return busy || !!tw; }, get moving() { return !!tw || frames > 0; }, get ready() { return spread; }, dishes, C, R, scene, cam, ctl, units };
+  const order = [...DISHES].sort((a, b) => (a.id !== view.dish?.id) - (b.id !== view.dish?.id) || (a.tier !== view.tier) - (b.tier !== view.tier) || a.tier - b.tier); let n = 0;
+  progress(.1);
+  const lane = async () => { while (order.length) { const d = order.shift(); await addDish(d); n++; mark(d.id); progress(.1 + .9 * n / DISHES.length); if (waiting?.dish.id === d.id) show(waiting); } };
+  Promise.all([lane(), lane(), lane()]).then(() => { const o = () => { if (busy) return setTimeout(o, 60); spread = true; body.classList.add('open'); if (state?.mode === 'home') show(state, false); }; o(); }).catch(e => { console.error(e); document.getElementById('fail').hidden = false; });
   body.classList.add('ready'); window.osechi = api; return api;
 }

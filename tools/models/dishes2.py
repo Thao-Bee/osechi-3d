@@ -4,7 +4,7 @@ from lib import *
 
 # ------------------------------------------------------------------ prawn
 def prawn(k):
-    r = np.random.default_rng(20+k); Lc = 3.9; segs = [1.12, 1.12, 1.10, 1.02, .95, 1.25]; La = sum(segs); curl = [3.55, 3.15][k]
+    r = np.random.default_rng(20+k); Lc = 3.9; segs = [1.12, 1.12, 1.10, 1.02, .95, 1.25]; La = sum(segs); curl = [1.25, 1.0, 1.45][k]
     N0 = 1400; s = np.linspace(-.2, Lc+La+.2, N0); th = np.where(s < Lc-.6, -.10*np.clip(s/Lc, 0, 1), 0)
     kap = curl/La*smooth(Lc-.7, Lc+1.2, s)*(1-.35*smooth(Lc+La-1.6, Lc+La, s)); th = -np.cumsum(kap)*(s[1]-s[0])-.05
     dirx, dirz = np.cos(th), np.sin(th); cx = np.cumsum(dirx)*(s[1]-s[0]); cz = np.cumsum(dirz)*(s[1]-s[0])
@@ -60,11 +60,7 @@ def prawn(k):
     g = sphere(90, 140); q = g.V.copy(); c, d, n = ax(np.array([1.7])); g.V = c+np.outer(q[:, 0]*1.75, d[0])+np.outer(q[:, 1]*.60, [0, 1, 0])+np.outer(q[:, 2]*.62, n[0]); g.C[:] = srgb('#f08a55'); g.R[:] = .35; ms.append(g)
     # rostrum: serrated blade
     C, D, Nn = ax(np.array([.55])); C, D, Nn = C[0], D[0], Nn[0]
-    for sd in (1, -1):
-        def ros(u, v):
-            l = -u*2.35+.9; top = .44-.05*u+.20*u*u+.16*(1-u)*(np.abs(((u*8) % 1)-.75) < .25)*np.clip(1-np.abs(((u*8) % 1)-.8)*3, 0, 1)*(u < .92)+.02
-            bot = .36-.02*u+.20*u*u; z = bot+(top-bot)*v; return C+np.outer(l, D)+np.outer(z, Nn)+np.outer(sd*(.05*(1-u)+.006)*(1-v*.8), [0, 1, 0])
-        g = surf(ros, 420, 16, flip=sd > 0); g.C = mix(srgb('#e2481a'), srgb('#ff9a5a'), g.v*.5+.3*g.u); g.R[:] = .3; ms.append(g)
+    g = tube(spline([C+D*.95+Nn*.36, C+D*.1+Nn*.37, C-D*.75+Nn*.42, C-D*1.55+Nn*.60], 160), np.interp(np.linspace(0, 1, 160), [0, .35, 1], [.15, .11, .018]), np.interp(np.linspace(0, 1, 160), [0, .35, 1], [.09, .07, .014]), 24, up=Nn); g.displace(.03*np.exp(-((((g.u*9) % 1)-.5)/.16)**2)*smooth(.5, 1, np.cos(g.v))*smooth(1, .8, g.u)); g.C = mix(srgb('#d8401a'), srgb('#ff9a5a'), g.u*.7); g.R[:] = .3; ms.append(g)
     # eyes
     for sd in (1, -1):
         st = tube(spline([C+D*-.35+Nn*.12+np.array([0, sd*.20, 0]), C-D*.62+Nn*.22+np.array([0, sd*.42, 0])], 20), np.linspace(.08, .11, 20), nv=24); st.C[:] = org; st.R[:] = .35; ms.append(st)
@@ -169,7 +165,7 @@ def namasu():
         m = bar(420, 90, 0, k); x = m.V[:, 0]; Q = np.c_[x*30, m.V[:, 1]*3, m.V[:, 2]*3]
         taper = 1-.25*smooth(.42, .5, np.abs(x)); m.V[:, 1:] *= taper[:, None]
         m.V[:, 1:] *= (1+.10*fbm(Q*[.3, 0, 0], 1, 2, seed=k))[:, None]; m.V[:, 1] += .06*ridged(Q*[.5, 1, 1], 1, 3, seed=k)*np.sign(m.V[:, 1]); 
-        if k < 5: c = mix(srgb('#fffdf6'), srgb('#f4efdf'), np.clip(.5+fbm(Q*[.4, 1, 1], 1, 4, seed=k), 0, 1))
+        if k < 5: c = mix(srgb('#fffefa'), srgb('#faf5e8'), np.clip(.5+fbm(Q*[.4, 1, 1], 1, 4, seed=k), 0, 1))
         else: c = mix(srgb('#f4570c'), srgb('#ff8f33'), np.clip(.5+fbm(Q*[.35, 1, 1], 1, 4, seed=k), 0, 1))
         m.C = c; m.R = np.clip(.24+.12*fbm(Q*[.4, 1, 1], 1, 3), .1, .5); vs.append(m); lows.append(bar(14, 5, 0, k))
     # thick bars bake at 8x scale then get bent

@@ -9,6 +9,7 @@ def sub(src, dst, extra=None):
     a = [sys.executable, '-m', 'fontTools.subset', base+src, '--output-file='+out+dst, '--flavor=woff2', '--layout-features=*', '--text='+chars]
     if extra: a.append('--unicodes='+extra)
     subprocess.run(a, check=True)
-sub('dela-gothic-one/400Regular/DelaGothicOne_400Regular.ttf', 'dela.woff2', latin)
-for w, n in ((500, 'Medium'), (700, 'Bold')):
-    sub(f'be-vietnam-pro/{w}{n}/BeVietnamPro_{w}{n}.ttf', f'beviet-{w}.woff2', latin); sub(f'zen-kaku-gothic-new/{w}{n}/ZenKakuGothicNew_{w}{n}.ttf', f'zenkaku-{w}.woff2')
+sub('shippori-mincho-b1/600SemiBold/ShipporiMinchoB1_600SemiBold.ttf', 'mincho.woff2')
+sub('noto-serif-display/500Medium/NotoSerifDisplay_500Medium.ttf', 'serif.woff2', latin)
+for w, n in ((400, 'Regular'), (600, 'SemiBold')): sub(f'be-vietnam-pro/{w}{n}/BeVietnamPro_{w}{n}.ttf', f'beviet-{w}.woff2', latin)
+for w, n in ((400, 'Regular'), (700, 'Bold')): sub(f'zen-kaku-gothic-new/{w}{n}/ZenKakuGothicNew_{w}{n}.ttf', f'zenkaku-{w}.woff2')

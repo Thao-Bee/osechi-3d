@@ -1,5 +1,5 @@
 const W=process.env.OSECHI;
-import {open} from './serve.mjs';import fs from 'fs';const S=await open(W);const P={tazukuri:[30,42],datemaki:[152,40],konbumaki:[28,30],kazunoko:[24,42],kuromame:[20,46],kinton:[20,42],kamaboko:[22,32],ebi:[18,55],buri:[200,48],namasu:[20,45],renkon:[24,28],satoimo:[24,34],kuwai:[16,24],ninjin:[16,55],shiitake:[16,50]};
-const t=fs.readFileSync(W+'/site/js/text.js','utf8');const only=process.argv.slice(2);const c=await S.b.newContext({viewport:{width:720,height:620}});
-for(const n of(only.length?only:Object.keys(P))){const bg=new RegExp(`id: '${n}'.*?bg: '#(\\w+)'`).exec(t)[1];const p=await c.newPage();p.on('pageerror',e=>console.log(n,e.message));await p.goto(`${S.url}shot/view.html?d=site/models&w=720&h=620&c=1&e=1.04&n=${n}:${P[n][0]}:${P[n][1]}:1.12:t${bg}`);await p.waitForFunction(()=>document.title==='done',null,{timeout:40000}).catch(()=>console.log(n,'timeout'));await p.screenshot({path:`${W}/out/th_${n}.png`,omitBackground:true});await p.close()}
-await S.close();
+// pictures of each dish for the list: node thumbs.mjs [names]
+import {open} from './serve.mjs';import fs from 'fs';const S=await open(W);
+const P={tazukuri:[18,46],datemaki:[30,42],konbumaki:[14,36],kazunoko:[12,46],kuromame:[18,46],kinton:[18,46],kamaboko:[-16,40],ebi:[100,54],buri:[14,44],namasu:[16,42],renkon:[34,36],satoimo:[14,42],kuwai:[14,28],ninjin:[12,56],shiitake:[12,50]};
+const only=process.argv.slice(2);const p=await S.b.newPage({viewport:{width:720,height:620}});for(const n of(only.length?only:Object.keys(P))){await p.goto(`${S.url}shot/v2.html?n=${n}:${P[n][0]}:${P[n][1]}:1.04:t&w=720&h=620&c=1&e=1.12`);await p.waitForFunction(()=>document.title==='done',null,{timeout:40000});await p.screenshot({path:`${W}/out/th_${n}.png`,omitBackground:true})}await S.close();
