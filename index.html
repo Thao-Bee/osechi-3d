@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>おせち 3D図鑑 | Osechi in 3D</title>
+<meta name="claude:search" content="An interactive 3D showcase of osechi, the Japanese New Year food. Open a three-tier lacquer box, take out each of 15 realistic dishes, turn it around and read its meaning in Japanese, Vietnamese or English.">
+<meta name="description" content="三段の重箱を開けて、15のおせち料理と込められた願いを3Dで。Osechi 3D: 15 món và ý nghĩa. Osechi in 3D: 15 dishes and their meanings.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#df2c1b">
+<link rel="icon" href="assets/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="css/style.css">
+<link rel="preload" href="fonts/dela.woff2" as="font" type="font/woff2" crossorigin>
+<script type="importmap">{"imports":{"three":"./vendor/three.min.js"}}</script>
+<link rel="modulepreload" href="vendor/three.min.js">
+</head>
+<body data-mode="home">
+<div id="giant" aria-hidden="true"><span>おせち</span></div>
+<canvas id="stage"></canvas>
+<div id="labels"></div>
+
+<header>
+  <button id="home" class="brand" type="button"><b lang="ja">おせち</b><span id="brandSub">3D</span></button>
+  <nav id="langs" aria-label="Language"></nav>
+</header>
+
+<main id="hero">
+  <h1 id="h1">おせち 3D図鑑</h1>
+  <p id="lead">三段の重箱を開けて、15の料理とそこに込められた願いを見てみましょう。</p>
+  <div class="row">
+    <button id="open" class="cta" type="button"><i></i><span>…</span></button>
+    <button id="aboutBtn" class="ghost" type="button"></button>
+  </div>
+</main>
+
+<div id="tierbar" hidden>
+  <p id="tip"></p>
+  <div class="row">
+    <div id="tabs" role="tablist"></div>
+    <button id="allBtn" class="round" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z"/></svg></button>
+  </div>
+</div>
+
+<section id="sheet" aria-live="polite" hidden>
+  <div class="bar">
+    <button id="back" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span></span></button>
+    <div>
+      <button id="prev" class="round" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      <span id="count"></span>
+      <button id="next" class="round" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+    </div>
+  </div>
+  <div class="body" id="sheetBody" tabindex="0"></div>
+</section>
+<p id="turn" hidden></p>
+
+<dialog id="gallery"><div class="dhead"><h2></h2><button class="round close" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg></button></div><div class="dbody"></div></dialog>
+<dialog id="about"><div class="dhead"><h2></h2><button class="round close" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg></button></div><div class="dbody"></div></dialog>
+<div id="fail" hidden><p></p><button type="button" class="cta"><span></span></button></div>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

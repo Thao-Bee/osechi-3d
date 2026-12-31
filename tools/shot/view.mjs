@@ -1,0 +1,10 @@
+const W=process.env.OSECHI;
+import chromium from '@sparticuz/chromium'; import {chromium as pw} from 'playwright'; import http from 'http'; import fs from 'fs'; import path from 'path';
+const [,,names,out,w='1200',h='900',c='3',dir='out/raw',e='1']=process.argv; const root=W;
+const T={'.html':'text/html','.js':'text/javascript','.mjs':'text/javascript','.glb':'model/gltf-binary','.webp':'image/webp','.png':'image/png'};
+const sv=http.createServer((q,r)=>{const f=path.join(root,decodeURIComponent(q.url.split('?')[0]));if(!f.startsWith(root)||!fs.existsSync(f)){r.writeHead(404);return r.end()}r.writeHead(200,{'content-type':T[path.extname(f)]||'application/octet-stream'});fs.createReadStream(f).pipe(r)}).listen(0,'127.0.0.1');
+await new Promise(r=>sv.on('listening',r)); const port=sv.address().port;
+const b=await pw.launch({executablePath:await chromium.executablePath(),headless:true,args:['--no-sandbox','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist']});
+const p=await b.newPage({viewport:{width:+w,height:+h}});p.on('console',m=>['error','warning'].includes(m.type())&&console.log(m.type(),m.text().slice(0,1500)));p.on('pageerror',e=>console.log('ERR',e.message));
+await p.goto(`http://127.0.0.1:${port}/shot/view.html?n=${encodeURIComponent(names)}&w=${w}&h=${h}&c=${c}&d=${dir}&e=${e}`);
+await p.waitForFunction(()=>document.title==='done',null,{timeout:110000}).catch(()=>console.log('timeout'));await p.screenshot({path:out,type:'jpeg',quality:90});await b.close();sv.close();

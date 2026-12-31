@@ -1,0 +1,82 @@
+# Osechi 3D
+
+Website 3D giới thiệu osechi, mâm cỗ năm mới của Nhật. Người xem mở hộp ba tầng, lấy từng món ra, xoay và phóng to, rồi đọc ý nghĩa của món đó bằng tiếng Nhật, tiếng Việt hoặc tiếng Anh.
+
+An interactive 3D showcase of osechi in Japanese, Vietnamese and English. Static site, no build step: serve the folder as is. English notes are at the end.
+
+## Đưa lên GitHub Pages
+
+1. Tạo một repository mới trên GitHub, chọn **Public**.
+2. Mở repository, chọn **Add file > Upload files**, kéo toàn bộ nội dung bên trong thư mục này vào (kể cả `index.html` và các thư mục con), rồi bấm **Commit changes**.
+3. Vào **Settings > Pages**. Ở **Source** chọn **Deploy from a branch**, chọn nhánh `main`, thư mục `/ (root)`, rồi bấm **Save**.
+4. Đợi GitHub đăng xong. Địa chỉ trang hiện ngay trên màn hình **Settings > Pages**.
+
+Thư mục `tools/` chỉ để dựng lại mô hình. Bỏ nó đi thì trang vẫn chạy.
+
+## Tạo mã QR
+
+Mở `qr.html` trên chính địa chỉ đã đăng (thêm `qr.html` vào cuối địa chỉ trang). Trang tự điền địa chỉ thật và cho tải mã dạng PNG, SVG hoặc in thành thẻ. Hãy quét thử bằng điện thoại trước khi in.
+
+Mã QR có thể dẫn thẳng tới một món: thêm `#` và tên món vào cuối địa chỉ, ví dụ `#ebi`. Thêm `?lang=ja`, `?lang=vi` hoặc `?lang=en` trước dấu `#` để chọn sẵn ngôn ngữ. Nếu không chọn, trang theo ngôn ngữ của điện thoại.
+
+## Xem thử trên máy
+
+Trang cần chạy qua một máy chủ nhỏ, mở thẳng tệp `index.html` thì trình duyệt sẽ chặn mô hình 3D:
+
+```
+python3 -m http.server 8000
+```
+
+Sau đó mở `http://localhost:8000`.
+
+## Sửa nội dung
+
+| Muốn sửa | Tệp |
+| --- | --- |
+| Tên món, ý nghĩa, lời giới thiệu, nguồn tham khảo (cả 3 ngôn ngữ), màu nền từng món | `js/text.js` |
+| Vị trí từng món trong hộp | `js/layout.js` |
+| Màu sắc, chữ, bố cục | `css/style.css` |
+| Ánh sáng, chất liệu | `js/looks.js` |
+| Chuyển động, góc nhìn | `js/world.js` |
+
+Bộ chữ trong `fonts/` đã được cắt gọn, chỉ gồm những ký tự trang đang dùng. Nếu thêm chữ Hán mới, chạy lại `tools/models/fonts.py`, nếu không chữ đó sẽ hiện bằng phông của máy.
+
+## 15 món
+
+| Tầng | Món |
+| --- | --- |
+| 1 | tazukuri, datemaki, konbumaki, kazunoko, kuromame, kurikinton, kamaboko |
+| 2 | ebi, buri, namasu |
+| 3 | renkon, satoimo, kuwai, ninjin, shiitake |
+
+Cách xếp hộp khác nhau theo vùng và gia đình. Đây là một ví dụ của kiểu ba tầng.
+
+## Nguồn của phần ý nghĩa
+
+Nội dung được viết lại bằng lời riêng, dựa trên các trang sau, đọc ngày 31/12/2026:
+
+- 農林水産省: https://www.maff.go.jp/j/keikaku/syokubunka/culture/wagohan/articles/2212/spe12_03.html
+- 農林水産省: https://www.maff.go.jp/j/keikaku/syokubunka/oishiiwashoku/article/82/index.html
+- 髙島屋: https://www.takashimaya.co.jp/shopping/gift/story/A15855/612905
+- アイリスオーヤマ: https://www.irisohyama.co.jp/plusoneday/cuisine/33
+- デリッシュキッチン: https://delishkitchen.tv/articles/1837
+- るるぶKids: https://kids.rurubu.jp/article/217494/
+
+Ý nghĩa của datemaki được giải thích khác nhau tùy nguồn, trang có ghi cả hai cách.
+
+## Bản quyền
+
+Toàn bộ mô hình, bề mặt và hình ảnh món ăn được dựng mới cho trang này. Không dùng ảnh hay mô hình của người khác.
+
+Phần mềm và phông chữ đi kèm:
+
+- three.js (MIT), meshoptimizer (MIT): giấy phép trong `vendor/`
+- qrcode-generator (MIT): ghi trong `vendor/qrcode.js`
+- Dela Gothic One, Zen Kaku Gothic New, Be Vietnam Pro (SIL Open Font License 1.1): giấy phép trong `fonts/`
+
+## English notes
+
+- Plain HTML, CSS and JavaScript modules with three.js. No build step. Host the folder on any static host; all paths are relative.
+- Needs WebGL 2. Without it, the page becomes an illustrated list with the same texts (try `?flat`).
+- `qr.html` makes the QR code from the address it is opened at.
+- `tools/models` holds the Blender Python scripts (`pip install bpy numpy scipy scikit-image trimesh embreex pillow fonttools brotli`) that sculpt the dishes, bake colour, roughness and normal maps, and write raw GLB files. `tools/npm` compresses the models and bundles the used parts of three.js. `tools/shot` holds the browser checks and the dish pictures. Set `OSECHI` to a work folder that holds the scripts from `tools/models`, a `site` folder with this site, and an `out/raw` folder.
