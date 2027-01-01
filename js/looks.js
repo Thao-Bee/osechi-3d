@@ -1,6 +1,7 @@
 // Studio reflections and food materials. The soft light itself was path traced and is stored in the models.
 import * as THREE from 'three';
 import { RIG } from './rig.js';
+import { small } from './level.js';
 
 // film-like curve: colours stay rich, only the brightest parts roll off
 THREE.ShaderChunk.tonemapping_pars_fragment = THREE.ShaderChunk.tonemapping_pars_fragment.replace('vec3 CustomToneMapping( vec3 color ) { return color; }',
@@ -24,7 +25,7 @@ export function makeStudio(renderer) {
     const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: new THREE.Color(c).multiplyScalar(i), side: THREE.DoubleSide }));
     m.position.set(x, y, z); m.lookAt(0, 0, 0); s.add(m);
   }
-  const g = new THREE.PMREMGenerator(renderer), rt = g.fromScene(s, .008, .1, 200); g.dispose(); return rt.texture;
+  const g = new THREE.PMREMGenerator(renderer), rt = g.fromScene(s, .008, .1, 200); g.dispose(); s.traverse(o => { o.geometry?.dispose(); o.material?.dispose(); }); return rt.texture;
 }
 
 // name -> surface. coat: wet film, rough: its roughness, normal: strength of the fine relief
@@ -42,11 +43,19 @@ const PART = {
   lid: { roughness: .16, coat: .7, rough: .04, env: .42 }, inner: { roughness: .3, coat: .4, rough: .1 }, lacquer: { roughness: .2, coat: .5, rough: .035, spec: .3, env: .24 }
 };
 
+/* ----- pictures: decoded one at a time, handed to the graphics card, then let go ----- */
+// through an <img>, since some hosts don't let a page fetch blob: addresses
+export const bitmap = (url, turn = 'none') => new Promise((done, fail) => { const i = new Image(); i.onload = () => createImageBitmap(i, { imageOrientation: turn, premultiplyAlpha: 'none', colorSpaceConversion: 'none' }).catch(() => createImageBitmap(i)).then(b => { i.onload = i.onerror = null; i.removeAttribute('src'); done(b); }, () => done(i)); i.onerror = fail; i.src = url; });
+let card = null; export const useCard = r => { card = r; };
+export const upload = t => { if (!t?.image || t.userData.up) return; t.userData.up = true; card.initTexture(t); t.image.close?.(); };
+// takes the place of another picture of the same kind
+export const picture = async (url, like, turn) => { const t = new THREE.Texture(await bitmap(url, turn)); t.flipY = false; if (like) { for (const k of ['colorSpace', 'wrapS', 'wrapT', 'anisotropy', 'magFilter', 'minFilter', 'channel']) t[k] = like[k]; } t.needsUpdate = true; return t; };
+
 // gold picture on the lid
 export const lidMaps = {};
 export async function loadLid(base = '') {
-  const L = new THREE.TextureLoader(), [c, r] = await Promise.all([L.loadAsync(base + 'assets/lid.webp'), L.loadAsync(base + 'assets/lid_mr.webp')]);
-  c.colorSpace = THREE.SRGBColorSpace; for (const t of [c, r]) { t.flipY = false; t.anisotropy = 8; }
+  const k = small ? 's/' : '', c = await picture(base + `assets/${k}lid.webp`), r = await picture(base + `assets/${k}lid_mr.webp`);
+  c.colorSpace = THREE.SRGBColorSpace; for (const t of [c, r]) { t.anisotropy = 8; upload(t); }
   Object.assign(lidMaps, { map: c, roughnessMap: r, metalnessMap: r });
 }
 
@@ -58,7 +67,7 @@ export const shadeMat = () => new THREE.ShaderMaterial({ transparent: true, dept
 
 // boards of pale cypress: every board shows another part of the same long picture; light falls from the window at the back left
 export async function table(base = '') {
-  const t = await new THREE.TextureLoader().loadAsync(base + 'assets/wood.webp'); t.wrapS = t.wrapT = THREE.MirroredRepeatWrapping; t.anisotropy = 8; t.colorSpace = THREE.NoColorSpace;
+  const t = await picture(base + `assets/${small ? 's/' : ''}wood.webp`, null, 'flipY'); t.wrapS = t.wrapT = THREE.MirroredRepeatWrapping; t.anisotropy = 8; t.colorSpace = THREE.NoColorSpace; upload(t);
   const m = new THREE.Mesh(new THREE.PlaneGeometry(420, 420), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { map: { value: t }, far: { value: new THREE.Vector2(70, 170) } },
     vertexShader: 'varying vec2 p;void main(){p=vec2(position.x,-position.y);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
     fragmentShader: `varying vec2 p;uniform sampler2D map;uniform vec2 far;

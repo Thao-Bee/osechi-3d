@@ -1,0 +1,4 @@
+// the same views of two copies of the site: node duo.mjs dir out WxH dpr hashes
+const W=process.env.OSECHI;
+import {open} from './serve.mjs';const [,,dir,out,size,dpr,hs]=process.argv;const [w,h]=size.split('x').map(Number);const S=await open(W);const m=w<1100;const c=await S.b.newContext({viewport:{width:w,height:h},deviceScaleFactor:+dpr,hasTouch:m,isMobile:m,reducedMotion:'reduce'});const p=await c.newPage();p.on('pageerror',e=>console.log('ERR',e.message));
+await p.goto(S.url+dir+'?lang=vi');const still=()=>p.waitForFunction(()=>window.osechi?.ready&&!osechi.busyNow&&!osechi.loading,null,{timeout:90000,polling:80});await still();for(const x of hs.split(',')){await p.evaluate(x=>{location.hash=x},x==='home'?'':x);await p.waitForTimeout(350);await still();await p.waitForTimeout(350);await p.evaluate(()=>{document.getElementById('turn').style.display='none'});await p.screenshot({path:`/tmp/${out}-${x||'home'}.png`,timeout:60000})}await S.close();

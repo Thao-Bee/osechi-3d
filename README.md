@@ -35,6 +35,7 @@ Sau đó mở `http://localhost:8000`.
 | --- | --- |
 | Tên món, lời chúc, câu ngắn trong bong bóng (`k`), ý nghĩa đầy đủ, nguồn tham khảo (cả 3 ngôn ngữ) | `js/text.js` |
 | Tranh minh họa trong bong bóng | `assets/story/` (màu bong bóng và cách cử động ở `js/story.js`, hình gốc vẽ bằng mã trong `tools/story/`) |
+| Mức nặng nhẹ cho máy tính, điện thoại và khi máy thiếu bộ nhớ | `js/level.js` |
 | Vị trí từng món trong hộp | `js/layout.js` |
 | Màu sắc, chữ, bố cục | `css/style.css` |
 | Chất liệu, độ bóng, mặt bàn gỗ | `js/looks.js` |
@@ -79,6 +80,7 @@ Phần mềm và phông chữ đi kèm:
 ## English notes
 
 - Plain HTML, CSS and JavaScript modules with three.js. No build step. Host the folder on any static host; all paths are relative.
+- Phones and tablets get lighter models (`models/lite`) and only fetch sharp maps (`models/maps`) for the dish on the plate; computers do so for the open box. Pictures are decoded one at a time and released after upload. If the page dies or loses its graphics context, the next start is one level lighter (`js/level.js`; `?q=0` to `?q=3` forces a level). `tools/shot/mem.mjs` measures what is held: about 150 MB at the peak on a phone.
 - Needs WebGL 2. Without it, the page becomes an illustrated list with the same texts (try `?flat`).
 - `qr.html` makes the QR code from the address it is opened at.
 - `tools/models/v3` holds the Blender Python scripts (`pip install bpy numpy scipy scikit-image trimesh embreex numba xatlas pillow fonttools brotli`). One file per dish sculpts closed, dense pieces (`gen.py name k`). `sets.py name` lets the pieces fall and come to rest on each other with a contact solver (`rest.py`). `web3.py name` makes a light mesh, path traces colour and light into one picture and writes the model. `box3.py lay 1|2|3` puts a tier together, drops and drapes the garnish and lists every pair that still shares space; `box3.py bake 1|2|3` lights the tier. The files above it hold the shared parts: box, lid (`tiers2.py lid`), lights, table wood. `tools/npm` compresses the models and bundles the used parts of three.js. `tools/shot` holds the browser checks and the dish pictures. Set `OSECHI` to a work folder that holds the files of `tools/models`, a `site` folder with this site, and an `out/raw` folder.

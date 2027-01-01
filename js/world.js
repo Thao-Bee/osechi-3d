@@ -1,7 +1,8 @@
 // The 3D stage: three boxes, dishes, camera moves, picking.
 import * as THREE from 'three';
 import { GLTFLoader, OrbitControls, MeshoptDecoder } from 'three';
-import { makeStudio, food, shared, softness, bakedLight, loadLid, table, PLATE } from './looks.js';
+import { makeStudio, food, shared, softness, bakedLight, loadLid, table, PLATE, bitmap, picture, upload, useCard } from './looks.js';
+import { Q as fitQ, LEVEL, stepDown } from './level.js';
 import { LAYOUT } from './layout.js';
 import { DISHES, freeRect, progress, go, turned, hover, zoomed, place as beside, talk, body } from './main.js';
 
@@ -23,9 +24,12 @@ const PAIR = { side: { box: [-10.3, -2.6, 4], plate: [9.7, 3.2] }, step: { box: 
 // some dishes look better on the plate turned a little
 const TURN = { kinusaya: -38, renkon: -16, datemaki: -12, konbumaki: -12, buri: -10, kamaboko: 12, gobo: -12, tazukuri: -14, kinkan: -12 };
 
+let lost = false;
 export async function start({ view }) {
-  const canvas = document.getElementById('stage'), small = Math.min(innerWidth, innerHeight) < 700;
-  const R = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' });
+  const canvas = document.getElementById('stage'), maps = ['map', 'roughnessMap', 'normalMap'];
+  const R = new THREE.WebGLRenderer({ canvas, antialias: fitQ.smooth, alpha: true, stencil: false, powerPreference: LEVEL ? 'default' : 'high-performance' }); useCard(R);
+  // the graphics card gave up (too little memory, or the phone took it back): start again, one step lighter if it happened in full view
+  canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); const seen = !document.hidden; lost = true; setTimeout(() => { if (seen) stepDown(); else location.reload(); }, seen ? 250 : 0); });
   R.toneMapping = THREE.CustomToneMapping; R.toneMappingExposure = 1.40;
   const scene = new THREE.Scene(); scene.environment = makeStudio(R);
   const cam = new THREE.PerspectiveCamera(26, 1, 2, 600), ctl = new OrbitControls(cam, canvas);
@@ -33,10 +37,11 @@ export async function start({ view }) {
 
   /* ----- models ----- */
   const L = new GLTFLoader(); L.setMeshoptDecoder(MeshoptDecoder);
-  // pictures inside the models go through an <img>, since some hosts don't let a page fetch blob: addresses
-  L.register(parser => { parser.textureLoader = { isImageBitmapLoader: true, load(url, done, _, fail) { const i = new Image(); i.onload = () => createImageBitmap(i, { imageOrientation: 'none', premultiplyAlpha: 'none', colorSpaceConversion: 'none' }).then(done, () => done(i)); i.onerror = fail; i.src = url; } }; return { name: 'img_textures' }; });
+  // one picture is decoded at a time: twenty at once is what a phone cannot hold
+  let line = Promise.resolve(); const one = url => { const p = line.then(() => bitmap(url)); line = p.catch(() => {}); return p; };
+  L.register(parser => { parser.textureLoader = { isImageBitmapLoader: true, load(url, done, _, fail) { one(url).then(done, fail); } }; return { name: 'img_textures' }; });
   const tiers = [0, 1, 2].map(() => new THREE.Group()), lid = new THREE.Group(), units = [lid, ...tiers]; scene.add(...units);
-  const load = async (n, tries = 2) => { try { const g = (await L.loadAsync(`models/${n}.glb`)).scene; g.traverse(o => { if (o.isMesh) { o.material = food(o.material, n); if (o.material.uniforms?.k) { g.userData.shade = o; o.renderOrder = -1; o.raycast = () => {}; } } }); return g; } catch (e) { if (tries) { await new Promise(r => setTimeout(r, 700)); return load(n, tries - 1); } throw e; } };
+  const load = async (n, tries = 2) => { try { const g = (await L.loadAsync(`${fitQ.dir}${n}.glb`)).scene; g.traverse(o => { if (o.isMesh) { o.material = food(o.material, n); if (o.material.uniforms?.k) { g.userData.shade = o; o.renderOrder = -1; o.raycast = () => {}; } for (const k of maps) if (o.material.name !== 'lid') upload(o.material[k]); } }); return g; } catch (e) { if (tries) { await new Promise(r => setTimeout(r, 700)); return load(n, tries - 1); } throw e; } };
   const dishes = {}, place = (o, p) => { o.position.set(p.x, p.y, p.z); o.rotation.set(0, p.r * RAD, 0); o.scale.setScalar(p.s); };
   const copySkin = (m, from) => { m.onBeforeCompile = sh => { from.onBeforeCompile(sh); Object.assign(sh.uniforms, m.userData.soft); }; m.customProgramCacheKey = from.customProgramCacheKey; };
   const addDish = async d => {
@@ -142,11 +147,22 @@ export async function start({ view }) {
     cur = next;
     items.push({ a: W.view[0], b: W.view[1], fn: k => { const e = ease(k); for (const n in to) C[n] = from[n] + (to[n] - from[n]) * e; put(); offset(); } });
     ctl.enabled = false; ctl.autoRotate = false;
-    const done = () => { limits(v, to); ctl.enabled = true; ctl.update(); ctl.autoRotate = !calm && !!v.near; busy = false; if (queued) { const q = queued; queued = null; show(q); return; } if (v.mode === 'dish') { beside(spot()); talk(true); } if (v.mode === 'tier' && !waved && !calm) wave(v.tier); wake(3); };
+    const done = () => { limits(v, to); ctl.enabled = true; ctl.update(); ctl.autoRotate = !calm && !!v.near; busy = false; if (queued) { const q = queued; queued = null; show(q); return; } if (v.mode === 'dish') { beside(spot()); talk(true); } if (spread) sharpen(v); if (slow()) size(); if (v.mode === 'tier' && !waved && !calm) wave(v.tier); wake(3); };
     const dur = instant ? 1 : W.ms, trip_ = !instant && !!(old || next && !same); state = v; busy = true; tw = { items, x: 0, dur, done, trip: trip_ }; wake();
   }
   // where the plate and the dish on it are on the screen
   const spot = () => { cam.updateMatrixWorld(); let l = 1e9, r = -1e9, b = -1e9; for (let i = 0; i < 24; i++) { const a = i * Math.PI / 12; X.set(plate.position.x + PLATE.edge * Math.cos(a), 1.2, plate.position.z + PLATE.edge * Math.sin(a)).project(cam); const x = (X.x + 1) / 2 * innerWidth, y = (1 - X.y) / 2 * innerHeight; l = Math.min(l, x); r = Math.max(r, x); b = Math.max(b, y); } X.set(plate.position.x, PLATE.well + (cur ? cur.size.y * .5 : 1), plate.position.z).project(cam); return { left: l, right: r, bottom: b, x: (X.x + 1) / 2 * innerWidth, y: (1 - X.y) / 2 * innerHeight }; };
+  /* ----- sharp pictures only for what is being looked at: on computers the dishes of the open box, on phones the dish on the plate ----- */
+  const crisp = {}; let wish = '', busyMaps = null;
+  const skinsOf = id => { const a = []; const k = dishes[id], pl = id === 'sara'; for (const o of pl ? [plate] : k ? [k.h, ...k.more] : [units[+id.slice(4)]]) o.traverse(m => { if (m.material?.name === (k || pl ? 'food' : 'garnish') && m.material.map) a.push(m.material); }); return a; };
+  const blunt = id => { const c = crisp[id]; if (!c) return; delete crisp[id]; for (const m of skinsOf(id)) for (const k of maps) m[k] = c.base[k]; for (const k of maps) c[k]?.dispose(); wake(2); };
+  const wanted = v => !v || fitQ.sharp == null || v.mode === 'home' ? [] : fitQ.scope === 'dish' ? (v.mode === 'dish' ? [v.dish.id, 'sara'] : []) : [...(v.mode === 'dish' ? [v.dish.id] : []), ...DISHES.filter(d => d.tier === v.tier && d !== v.dish).map(d => d.id), 'tier' + v.tier, 'sara'];
+  function sharpen(v) {
+    const list = wanted(v), key = list.join(); if (key === wish) return; wish = key; for (const id of Object.keys(crisp)) if (!list.includes(id)) blunt(id);
+    const mine = busyMaps = (async () => { for (const id of list) { if (crisp[id]) continue; if (!dishes[id] && !/^(tier|sara)/.test(id)) continue; const ms = skinsOf(id); if (!ms.length) continue; const base = {}, c = { base };
+      for (const [k, n] of [['map', 'c'], ['normalMap', 'n'], ['roughnessMap', 'r']]) { base[k] = ms[0][k]; try { while (tw) await new Promise(r => setTimeout(r, 60)); const t = await line.then(() => picture(`models/maps/${id}-${n}${fitQ.sharp}.webp`, base[k])); if (wish !== key) { t.image.close?.(); for (const q of maps) c[q]?.dispose(); return; } upload(t); c[k] = t; } catch { for (const q of maps) c[q]?.dispose(); return; } }
+      crisp[id] = c; for (const m of ms) for (const k of maps) m[k] = c[k]; wake(2); } })().finally(() => { if (busyMaps === mine) busyMaps = null; });
+  }
   let waiting = null, queued = null, waved = false; const D = new THREE.Object3D();
   const back = p => { p.tier.add(p.h); place(p.h, p.home); p.to = 0; p.air = 0; p.sh.visible = false; p.pos = null; p.skins.forEach(U => { U.uBox.value = 1; U.uP.value.z = 0; }); };
   /* ----- weight: lifted, carried with a little lag, set down, gives way and settles ----- */
@@ -196,10 +212,12 @@ export async function start({ view }) {
   ctl.addEventListener('start', () => { ctl.autoRotate = false; turned(); if (state?.mode !== 'home' && hot) point(null); wake(60); }); ctl.addEventListener('change', () => wake(2));
 
   /* ----- loop: only draws when something moves ----- */
-  function size() { const w = innerWidth, h = innerHeight; R.setPixelRatio(Math.min(devicePixelRatio || 1, small ? 2 : 1.75)); R.setSize(w, h, false); cam.aspect = w / h; if (state && !busy) { if (state.mode === 'home' || state.mode === 'dish' && pairNow?.name !== pair().name) { offset(); show(state, true); return; } const g = goal(state); read(); C.ox = g.ox; C.oy = g.oy; C.d = g.d; C.y = g.y; put(); limits(state, g); ctl.update(); } offset(); if (state?.mode === 'dish' && !busy) beside(spot()); wake(4); }
+  function size() { const w = innerWidth, h = innerHeight; R.setPixelRatio(Math.max(.9, Math.min(devicePixelRatio || 1, fitQ.ratio, Math.sqrt(fitQ.pixels / (w * h))) * ease_)); R.setSize(w, h, false); cam.aspect = w / h; if (state && !busy) { if (state.mode === 'home' || state.mode === 'dish' && pairNow?.name !== pair().name) { offset(); show(state, true); return; } const g = goal(state); read(); C.ox = g.ox; C.oy = g.oy; C.d = g.d; C.y = g.y; put(); limits(state, g); ctl.update(); } offset(); if (state?.mode === 'dish' && !busy) beside(spot()); wake(4); }
+  // a phone that can't keep up gets a slightly coarser picture, changed only while nothing moves
+  let ease_ = 1, gaps = []; const slow = () => { const g = gaps.sort((a, b) => a - b)[gaps.length >> 1]; gaps = []; if (LEVEL && g > .034 && ease_ > .6) { ease_ *= .84; return true; } return false; };
   let raf = 0; const wake = (n = 2) => { frames = Math.max(frames, n); if (!raf) raf = requestAnimationFrame(tick); };
   function tick(now) {
-    raf = -1; const gap = Math.max(0, now - last) / 1000, dt = Math.min(gap, .05); last = now; if (tw) tw.dt = tw.x ? Math.min(gap, .1) : Math.min(dt, .02);
+    raf = -1; const gap = Math.max(0, now - last) / 1000, dt = Math.min(gap, .05); last = now; if (tw && tw.x && gap < .5) gaps.push(gap); if (tw) tw.dt = tw.x ? Math.min(gap, .1) : Math.min(dt, .02);
     if (tw) { const q = tw; q.v = (q.v || 1) + ((queued ? 2.2 : 1) - (q.v || 1)) * Math.min(1, dt * 8); q.x = Math.min(1, q.x + q.dt * 1000 * q.v / q.dur); const x = q.x; for (const i of q.items) { const k = Math.min(Math.max((x - i.a) / (i.b - i.a), 0), 1); if (i.last !== k) { i.last = k; i.fn(k); } } if (x === 1) { tw = null; q.done(); } frames = 2; }
     else if (ctl.enabled) { ctl.update(dt); if (ctl.autoRotate && !document.hidden) frames = 2; }
     for (const k in dishes) { const q = dishes[k]; if (q.glow !== q.to) { q.glow += (q.to - q.glow) * Math.min(1, dt * 11); if (Math.abs(q.glow - q.to) < .01) q.glow = q.to; for (const U of q.skins) U.uGlow.value = q.glow; frames = Math.max(frames, 2); } if (!calm && dt > 0) { if (tw && q.h.parent === scene || q.stir) { q.stir = settle(q, dt); frames = Math.max(frames, 2); } hopping(q, dt); } if (!calm && (q.stir || q.lie || q.hy)) frames = Math.max(frames, 2); }
@@ -211,12 +229,12 @@ export async function start({ view }) {
   /* ----- order of loading: the closed box first, then the dishes, then the box opens ----- */
   const tm = performance.now(), mark = n => { if (location.search.includes('time')) console.log(n, Math.round(performance.now() - tm)); };
   size(); await Promise.all([loadLid(), table().then(t => scene.add(t))]);
-  const parts = await Promise.all([load('lid'), load('tier1'), load('tier2'), load('tier3'), load('sara')]); parts.forEach((g, i) => { if (i === 4) { plate.add(g); return; } units[i].add(g); if (i) g.traverse(o => { if (o.isMesh && o.material.name === 'garnish' && /nanten/.test(o.name)) { sprigs[i - 1] = o.material; o.updateWorldMatrix(true, false); twigs[i - 1] = new THREE.Box3().setFromObject(o).translate(units[i].position.clone().negate()); } }); }); mark('boxes');
+  const parts = []; if (LEVEL) for (const n of ['lid', 'tier1', 'tier2', 'tier3', 'sara']) parts.push(await load(n)); else parts.push(...await Promise.all(['lid', 'tier1', 'tier2', 'tier3', 'sara'].map(n => load(n)))); parts.forEach((g, i) => { if (i === 4) { plate.add(g); return; } units[i].add(g); if (i) g.traverse(o => { if (o.isMesh && o.material.name === 'garnish' && /nanten/.test(o.name)) { sprigs[i - 1] = o.material; o.updateWorldMatrix(true, false); twigs[i - 1] = new THREE.Box3().setFromObject(o).translate(units[i].position.clone().negate()); } }); }); mark('boxes');
   await R.compileAsync(scene, cam).catch(() => {}); mark('compiled');
-  const api = { show, lift, hit, near, pair, spot, plate, get busyNow() { return busy || !!tw; }, get moving() { return !!tw || frames > 0; }, get ready() { return spread; }, dishes, C, R, scene, cam, ctl, units };
+  const api = { show, lift, hit, near, pair, spot, plate, get busyNow() { return busy || !!tw; }, get moving() { return !!tw || frames > 0; }, get ready() { return spread; }, get loading() { return !!busyMaps; }, crisp, level: LEVEL, dishes, C, R, scene, cam, ctl, units };
   const order = [...DISHES].sort((a, b) => (a.id !== view.dish?.id) - (b.id !== view.dish?.id) || (a.tier !== view.tier) - (b.tier !== view.tier) || a.tier - b.tier); let n = 0;
   progress(.1);
-  const lane = async () => { while (order.length) { const d = order.shift(); await addDish(d); n++; mark(d.id); progress(n === DISHES.length ? 1 : .1 + .9 * n / DISHES.length); if (waiting?.dish.id === d.id) show(waiting); } };
-  Promise.all([lane(), lane(), lane()]).then(() => { const o = () => { if (busy) return setTimeout(o, 60); spread = true; body.classList.add('open'); if (state?.mode === 'home') show(state, false); }; o(); }).catch(e => { console.error(e); document.getElementById('fail').hidden = false; });
+  const lane = async () => { while (order.length && !lost) { const d = order.shift(); await addDish(d); n++; mark(d.id); progress(n === DISHES.length ? 1 : .1 + .9 * n / DISHES.length); if (waiting?.dish.id === d.id) show(waiting); } };
+  Promise.all(Array.from({ length: fitQ.lanes }, lane)).then(() => { const o = () => { if (busy) return setTimeout(o, 60); spread = true; body.classList.add('open'); if (state?.mode === 'home') show(state, false); else sharpen(state); }; o(); }).catch(e => { console.error(e); document.getElementById('fail').hidden = false; });
   body.classList.add('ready'); window.osechi = api; return api;
 }

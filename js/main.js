@@ -1,5 +1,6 @@
 import { UI, ABOUT, DISHES, SOURCES, DECO } from './text.js';
 import { STORY } from './story.js';
+import { Q, LEVEL, watch, again } from './level.js';
 
 const $ = id => document.getElementById(id), body = document.body;
 const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
@@ -38,7 +39,7 @@ export function freeRect(mode = view.mode) {
 
 /* ---------- what the dish has to say: a paper picture and a few words in a bubble beside it ---------- */
 const say = $('say'), pic = say.querySelector('.pic'), txt = $('words'); let told = '';
-const picture = id => { const { l } = STORY[id], n = l.length; pic.replaceChildren(...l.map(([a, x, foot, y], i) => { const o = el('i'), e = el('i', a ? 'm ' + a : ''); o.style.cssText = `--n:${i}`; e.style.cssText = `background-image:url(assets/story/${id}.webp);background-size:100% ${n * 100}%;background-position:0 ${n > 1 ? i / (n - 1) * 100 : 0}%;transform-origin:${x}% ${/nod|sway|grow|work|lift|hop|jump|wave/.test(a) ? foot : y}%`; o.append(e); return o; })); };
+const picture = id => { const { l } = STORY[id], n = l.length; pic.replaceChildren(...l.map(([a, x, foot, y], i) => { const o = el('i'), e = el('i', a ? 'm ' + a : ''); o.style.cssText = `--n:${i}`; e.style.cssText = `background-image:url(assets/story/${Q.story}${id}.webp);background-size:100% ${n * 100}%;background-position:0 ${n > 1 ? i / (n - 1) * 100 : 0}%;transform-origin:${x}% ${/nod|sway|grow|work|lift|hop|jump|wave/.test(a) ? foot : y}%`; o.append(e); return o; })); };
 function speak() {
   const d = view.dish, L = d[lang]; say.style.setProperty('--c', STORY[d.id].c); body.classList.toggle('role', !!d.role);
   if (told !== d.id) { picture(d.id); told = d.id; open(false); }
@@ -59,7 +60,7 @@ export function place(s = spot) {
   say.classList.toggle('left', isSide());
 }
 /* the bubble waits until the dish lies on the plate */
-export const talk = on => { say.classList.toggle('on', on); if (on) { place(); const i = DISHES.indexOf(view.dish); for (const k of [1, -1]) new Image().src = `assets/story/${DISHES[(i + k + DISHES.length) % DISHES.length].id}.webp`; } };
+export const talk = on => { say.classList.toggle('on', on); if (on) { place(); const i = DISHES.indexOf(view.dish); if (!LEVEL) for (const k of [1, -1]) new Image().src = `assets/story/${DISHES[(i + k + DISHES.length) % DISHES.length].id}.webp`; } };
 say.addEventListener('click', e => { if (getSelection()?.toString()) return; if (!say.classList.contains('full') || e.target.closest('#more,.pic')) open(!say.classList.contains('full')); });
 /* names of the dishes, written beside the box like a menu card */
 function menu() {
@@ -72,7 +73,7 @@ export function hover(id, e) {
   for (const b of $('names').children) b.classList.toggle('hot', b.dataset.id === id);
 }
 function words() {
-  document.documentElement.lang = lang; document.title = t.title; $('h1').textContent = t.title; $('lead').textContent = body.classList.contains('flat') ? t.noGl : t.lead; $('aboutBtn').textContent = t.about; $('tip').textContent = t.tapDish; $('turn').textContent = matchMedia('(pointer:fine)').matches ? t.turnM : t.turn;
+  document.documentElement.lang = lang; document.title = t.title; $('h1').textContent = t.title; $('lead').textContent = body.classList.contains('flat') ? (LEVEL === 3 ? t.heavy : t.noGl) : t.lead; $('again').textContent = t.again; $('aboutBtn').textContent = t.about; $('tip').textContent = t.tapDish; $('turn').textContent = matchMedia('(pointer:fine)').matches ? t.turnM : t.turn;
   $('back').lastElementChild.textContent = t.back; $('prev').ariaLabel = t.prev; $('next').ariaLabel = t.next; $('allBtn').ariaLabel = t.all; $('home').ariaLabel = t.home; zoomed();
   document.querySelectorAll('.close').forEach(b => b.ariaLabel = t.close);
   $('langs').replaceChildren(...Object.keys(UI).map(k => { const b = el('button', '', innerWidth < 430 ? { ja: 'JP', vi: 'VN', en: 'EN' }[k] : UI[k].lang); b.type = 'button'; b.lang = k; b.ariaLabel = UI[k].lang; b.setAttribute('aria-pressed', k === lang); b.onclick = () => { lang = k; t = UI[k]; store.set('osechi-lang', k); words(); render(); }; return b; }));
@@ -121,9 +122,9 @@ $('fail').querySelector('button').onclick = () => location.reload();
 words(); render(); document.fonts?.ready.then(() => { if (measure()) dispatchEvent(new Event('resize')); });
 
 /* ---------- 3D, or pictures when the device has no WebGL ---------- */
-const hasGL = () => { try { return !new URLSearchParams(location.search).has('flat') && !!document.createElement('canvas').getContext('webgl2'); } catch { return false; } };
+const hasGL = () => { try { if (new URLSearchParams(location.search).has('flat') || LEVEL === 3) return false; const g = document.createElement('canvas').getContext('webgl2'); g?.getExtension('WEBGL_lose_context')?.loseContext(); return !!g; } catch { return false; } };
 if (!hasGL()) {
-  body.classList.add('flat'); $('lead').textContent = t.noGl; const c = $('gallery').querySelector('.close'); c.hidden = true; render();
+  body.classList.add('flat'); words(); $('again').hidden = LEVEL !== 3; $('again').onclick = again; const c = $('gallery').querySelector('.close'); c.hidden = true; render();
 } else {
-  import('./world.js').then(async m => { world = await m.start({ view, lang }); world.show(view); }).catch(e => { console.error(e); $('fail').hidden = false; });
+  watch(); import('./world.js').then(async m => { world = await m.start({ view, lang }); world.show(view); }).catch(e => { console.error(e); $('fail').hidden = false; });
 }
