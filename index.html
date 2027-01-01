@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>おせち 3D図鑑 | Osechi in 3D</title>
-<meta name="claude:search" content="An interactive 3D showcase of osechi, the Japanese New Year food. Open a three-tier lacquer box, take out each of 18 realistic dishes, turn it around and read its meaning in Japanese, Vietnamese or English.">
+<meta name="claude:search" content="An interactive 3D showcase of osechi, the Japanese New Year food. Open a three-tier lacquer box, take out each of 18 realistic dishes, turn it around and see its meaning told in a picture in Japanese, Vietnamese or English.">
 <meta name="description" content="三段の重箱を開けて、18のおせち料理と込められた願いを3Dで。Osechi 3D: 18 món và ý nghĩa. Osechi in 3D: 18 dishes and their meanings.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#efe3cd">
@@ -40,18 +40,21 @@
   </div>
 </div>
 
-<section id="sheet" aria-live="polite" hidden>
-  <button id="grip" type="button" aria-expanded="false"><i></i></button>
-  <div class="bar">
+<section id="say" aria-live="polite" hidden>
+  <i class="tail"></i>
+  <div class="pic" aria-hidden="true"></div>
+  <div class="txt" id="words" tabindex="-1"></div>
+  <button id="more" type="button" aria-expanded="false" aria-controls="words"><span></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9l7 7 7-7" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+</section>
+<nav id="bar" hidden>
     <button id="back" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span></span></button>
     <div>
       <button id="prev" class="round" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
       <span id="count"></span>
       <button id="next" class="round" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
     </div>
-  </div>
-  <div class="body" id="sheetBody" tabindex="0"></div>
-</section>
+  
+</nav>
 <button id="zoom" class="round" type="button" hidden><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21M7.8 10.5h5.4"/><path class="plus" d="M10.5 7.8v5.4"/></svg></button>
 <p id="turn" hidden></p>
 

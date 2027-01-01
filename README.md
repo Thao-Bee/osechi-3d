@@ -1,6 +1,6 @@
 # Osechi 3D
 
-Website 3D giới thiệu osechi, mâm cỗ năm mới của Nhật. Người xem ngắm ba hộp đầy món, chọn một hộp, lấy từng món ra đặt lên đĩa, xoay, nhìn gần, rồi đọc ý nghĩa của món đó bằng tiếng Nhật, tiếng Việt hoặc tiếng Anh.
+Website 3D giới thiệu osechi, mâm cỗ năm mới của Nhật. Người xem ngắm ba hộp đầy món, chọn một hộp, lấy từng món ra đặt lên đĩa, xoay, nhìn gần, rồi xem món đó "nói" lời chúc của mình trong một bong bóng có tranh minh họa, bằng tiếng Nhật, tiếng Việt hoặc tiếng Anh.
 
 An interactive 3D showcase of osechi in Japanese, Vietnamese and English. Static site, no build step: serve the folder as is. English notes are at the end.
 
@@ -33,7 +33,8 @@ Sau đó mở `http://localhost:8000`.
 
 | Muốn sửa | Tệp |
 | --- | --- |
-| Tên món, ý nghĩa, lời giới thiệu, nguồn tham khảo (cả 3 ngôn ngữ) | `js/text.js` |
+| Tên món, lời chúc, câu ngắn trong bong bóng (`k`), ý nghĩa đầy đủ, nguồn tham khảo (cả 3 ngôn ngữ) | `js/text.js` |
+| Tranh minh họa trong bong bóng | `assets/story/` (màu bong bóng và cách cử động ở `js/story.js`, hình gốc vẽ bằng mã trong `tools/story/`) |
 | Vị trí từng món trong hộp | `js/layout.js` |
 | Màu sắc, chữ, bố cục | `css/style.css` |
 | Chất liệu, độ bóng, mặt bàn gỗ | `js/looks.js` |

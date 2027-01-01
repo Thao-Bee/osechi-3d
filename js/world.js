@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { GLTFLoader, OrbitControls, MeshoptDecoder } from 'three';
 import { makeStudio, food, shared, softness, bakedLight, loadLid, table, PLATE } from './looks.js';
 import { LAYOUT } from './layout.js';
-import { DISHES, freeRect, progress, go, turned, hover, zoomed, body } from './main.js';
+import { DISHES, freeRect, progress, go, turned, hover, zoomed, place as beside, talk, body } from './main.js';
 
 const H = 5.2, calm = matchMedia('(prefers-reduced-motion:reduce)').matches, RAD = Math.PI / 180;
 const ease = x => x < .5 ? 4 * x * x * x : 1 - (-2 * x + 2) ** 3 / 2, out = x => 1 - (1 - x) ** 3;
@@ -94,8 +94,8 @@ export async function start({ view }) {
   }
   function show(v, first = !state) {
     if (v.mode === 'dish' && !dishes[v.dish.id]) { waiting = v; return; }
-    if (tw?.trip && !first && !calm) { queued = v; return; }
-    waiting = queued = null; if (!first) read(); lift(null); zoomed(!!v.near);
+    if (tw?.trip && !first && !calm) { queued = v; talk(false); return; }
+    waiting = queued = null; if (!first) read(); lift(null); zoomed(!!v.near); if (!(cur && v.mode === 'dish' && dishes[v.dish.id] === cur) || tw?.trip) talk(false);
     const from = { ...C }, to = goal(v); to.az = from.az + wrap(to.az - from.az);
     const items = [], next = v.mode === 'dish' ? dishes[v.dish.id] : null, move = (fn, a = 0, b = 1) => items.push({ fn, a, b });
     const instant = first || calm, opening = v.mode === 'home' && state?.mode === 'home' && units[1].position.y > 1, old = cur && cur !== next ? cur : null, same = next && next === cur, swap = old && next, far = swap && old.d.tier !== next.d.tier;
@@ -142,9 +142,11 @@ export async function start({ view }) {
     cur = next;
     items.push({ a: W.view[0], b: W.view[1], fn: k => { const e = ease(k); for (const n in to) C[n] = from[n] + (to[n] - from[n]) * e; put(); offset(); } });
     ctl.enabled = false; ctl.autoRotate = false;
-    const done = () => { limits(v, to); ctl.enabled = true; ctl.update(); ctl.autoRotate = !calm && !!v.near; busy = false; if (queued) { const q = queued; queued = null; show(q); return; } if (v.mode === 'tier' && !waved && !calm) wave(v.tier); wake(3); };
+    const done = () => { limits(v, to); ctl.enabled = true; ctl.update(); ctl.autoRotate = !calm && !!v.near; busy = false; if (queued) { const q = queued; queued = null; show(q); return; } if (v.mode === 'dish') { beside(spot()); talk(true); } if (v.mode === 'tier' && !waved && !calm) wave(v.tier); wake(3); };
     const dur = instant ? 1 : W.ms, trip_ = !instant && !!(old || next && !same); state = v; busy = true; tw = { items, x: 0, dur, done, trip: trip_ }; wake();
   }
+  // where the plate and the dish on it are on the screen
+  const spot = () => { cam.updateMatrixWorld(); let l = 1e9, r = -1e9, b = -1e9; for (let i = 0; i < 24; i++) { const a = i * Math.PI / 12; X.set(plate.position.x + PLATE.edge * Math.cos(a), 1.2, plate.position.z + PLATE.edge * Math.sin(a)).project(cam); const x = (X.x + 1) / 2 * innerWidth, y = (1 - X.y) / 2 * innerHeight; l = Math.min(l, x); r = Math.max(r, x); b = Math.max(b, y); } X.set(plate.position.x, PLATE.well + (cur ? cur.size.y * .5 : 1), plate.position.z).project(cam); return { left: l, right: r, bottom: b, x: (X.x + 1) / 2 * innerWidth, y: (1 - X.y) / 2 * innerHeight }; };
   let waiting = null, queued = null, waved = false; const D = new THREE.Object3D();
   const back = p => { p.tier.add(p.h); place(p.h, p.home); p.to = 0; p.air = 0; p.sh.visible = false; p.pos = null; p.skins.forEach(U => { U.uBox.value = 1; U.uP.value.z = 0; }); };
   /* ----- weight: lifted, carried with a little lag, set down, gives way and settles ----- */
@@ -194,7 +196,7 @@ export async function start({ view }) {
   ctl.addEventListener('start', () => { ctl.autoRotate = false; turned(); if (state?.mode !== 'home' && hot) point(null); wake(60); }); ctl.addEventListener('change', () => wake(2));
 
   /* ----- loop: only draws when something moves ----- */
-  function size() { const w = innerWidth, h = innerHeight; R.setPixelRatio(Math.min(devicePixelRatio || 1, small ? 2 : 1.75)); R.setSize(w, h, false); cam.aspect = w / h; if (state && !busy) { if (state.mode === 'home' || state.mode === 'dish' && pairNow?.name !== pair().name) { offset(); show(state, true); return; } const g = goal(state); read(); C.ox = g.ox; C.oy = g.oy; C.d = g.d; C.y = g.y; put(); limits(state, g); ctl.update(); } offset(); wake(4); }
+  function size() { const w = innerWidth, h = innerHeight; R.setPixelRatio(Math.min(devicePixelRatio || 1, small ? 2 : 1.75)); R.setSize(w, h, false); cam.aspect = w / h; if (state && !busy) { if (state.mode === 'home' || state.mode === 'dish' && pairNow?.name !== pair().name) { offset(); show(state, true); return; } const g = goal(state); read(); C.ox = g.ox; C.oy = g.oy; C.d = g.d; C.y = g.y; put(); limits(state, g); ctl.update(); } offset(); if (state?.mode === 'dish' && !busy) beside(spot()); wake(4); }
   let raf = 0; const wake = (n = 2) => { frames = Math.max(frames, n); if (!raf) raf = requestAnimationFrame(tick); };
   function tick(now) {
     raf = -1; const gap = Math.max(0, now - last) / 1000, dt = Math.min(gap, .05); last = now; if (tw) tw.dt = tw.x ? Math.min(gap, .1) : Math.min(dt, .02);
@@ -211,7 +213,7 @@ export async function start({ view }) {
   size(); await Promise.all([loadLid(), table().then(t => scene.add(t))]);
   const parts = await Promise.all([load('lid'), load('tier1'), load('tier2'), load('tier3'), load('sara')]); parts.forEach((g, i) => { if (i === 4) { plate.add(g); return; } units[i].add(g); if (i) g.traverse(o => { if (o.isMesh && o.material.name === 'garnish' && /nanten/.test(o.name)) { sprigs[i - 1] = o.material; o.updateWorldMatrix(true, false); twigs[i - 1] = new THREE.Box3().setFromObject(o).translate(units[i].position.clone().negate()); } }); }); mark('boxes');
   await R.compileAsync(scene, cam).catch(() => {}); mark('compiled');
-  const api = { show, lift, hit, near, pair, plate, get busyNow() { return busy || !!tw; }, get moving() { return !!tw || frames > 0; }, get ready() { return spread; }, dishes, C, R, scene, cam, ctl, units };
+  const api = { show, lift, hit, near, pair, spot, plate, get busyNow() { return busy || !!tw; }, get moving() { return !!tw || frames > 0; }, get ready() { return spread; }, dishes, C, R, scene, cam, ctl, units };
   const order = [...DISHES].sort((a, b) => (a.id !== view.dish?.id) - (b.id !== view.dish?.id) || (a.tier !== view.tier) - (b.tier !== view.tier) || a.tier - b.tier); let n = 0;
   progress(.1);
   const lane = async () => { while (order.length) { const d = order.shift(); await addDish(d); n++; mark(d.id); progress(n === DISHES.length ? 1 : .1 + .9 * n / DISHES.length); if (waiting?.dish.id === d.id) show(waiting); } };
