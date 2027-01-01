@@ -1,6 +1,6 @@
 # Osechi 3D
 
-Website 3D giới thiệu osechi, mâm cỗ năm mới của Nhật. Người xem ngắm ba hộp đầy món, chọn một hộp, lấy từng món ra, xoay và phóng to, rồi đọc ý nghĩa của món đó bằng tiếng Nhật, tiếng Việt hoặc tiếng Anh.
+Website 3D giới thiệu osechi, mâm cỗ năm mới của Nhật. Người xem ngắm ba hộp đầy món, chọn một hộp, lấy từng món ra đặt lên đĩa, xoay, nhìn gần, rồi đọc ý nghĩa của món đó bằng tiếng Nhật, tiếng Việt hoặc tiếng Anh.
 
 An interactive 3D showcase of osechi in Japanese, Vietnamese and English. Static site, no build step: serve the folder as is. English notes are at the end.
 

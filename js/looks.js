@@ -7,7 +7,10 @@ THREE.ShaderChunk.tonemapping_pars_fragment = THREE.ShaderChunk.tonemapping_pars
   'vec3 CustomToneMapping(vec3 color){vec3 c=AgXToneMapping(color);c=pow(c,vec3(1.5))*1.30;return clamp(mix(vec3(dot(c,vec3(.2126,.7152,.0722))),c,1.17),0.,1.);}');
 
 // uHole: middle and half size of the place a dish has just left, uOut: how far it is out
-export const shared = { uBox: { value: 1 }, uSat: { value: 1 }, uHole: { value: new THREE.Vector4(0, 0, 1, 1) }, uOut: { value: 0 } };
+export const shared = { uBox: { value: 1 }, uSat: { value: 1 }, uHole: { value: new THREE.Vector4(0, 0, 1, 1) }, uHole2: { value: new THREE.Vector4(0, 0, 1, 1) }, uOut: { value: new THREE.Vector2() } };
+// the plate: flat part, edge, rise of the edge, height of the flat part (the same numbers shape the model, tools/models/v3/sara.py)
+export const PLATE = { flat: 6, edge: 9, rise: 1.25, well: .62 };
+const PROF = `float prof(vec2 q){float t=clamp((length(q)-${PLATE.flat.toFixed(1)})/${(PLATE.edge - PLATE.flat).toFixed(1)},0.,1.);return ${PLATE.rise}*t*t*(1.6-.6*t);}`;
 
 // The same light tent the models were lit in, here only for the reflections.
 export function makeStudio(renderer) {
@@ -48,9 +51,10 @@ export async function loadLid(base = '') {
 }
 
 // soft shade on the table, path traced with the rest
-export const shadeMat = () => new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { k: { value: 1 } },
-  vertexShader: 'attribute vec4 _la;varying float a;void main(){a=_la.a;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-  fragmentShader: 'varying float a;uniform float k;float h(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}void main(){gl_FragColor=vec4(.035,.03,.028,clamp((1.-pow(1.-a,1.35))*.76*k+(h(gl_FragCoord.xy)-.5)/160.,0.,1.)*step(.002,a));}' });
+export const shadeMat = () => new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { k: { value: 1 }, uP: { value: new THREE.Vector3() }, uG: { value: new THREE.Vector4(0, 0, 0, 1) } },
+  // uP: middle of the plate under it, and how far it lies on the plate: then it follows the plate and ends at its edge
+  vertexShader: `attribute vec4 _la;varying float a;uniform vec3 uP;uniform vec4 uG;${PROF}void main(){a=_la.a;vec3 p=position;vec2 q=p.xz*uG.w+uG.xz-uP.xy;p.y+=uP.z*(prof(q)+.03)/uG.w;a*=1.-step(.001,uP.z)*smoothstep(${(PLATE.edge - .55).toFixed(2)},${(PLATE.edge - .06).toFixed(2)},length(q));gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);}`,
+  fragmentShader: 'varying float a;uniform float k;uniform vec3 uP;float h(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}void main(){gl_FragColor=vec4(mix(vec3(.035,.03,.028),vec3(.085,.062,.045),uP.z),clamp((1.-pow(1.-a,1.35))*mix(.76,.66,uP.z)*k+(h(gl_FragCoord.xy)-.5)/160.,0.,1.)*step(.002,a));}' });
 
 // boards of pale cypress: every board shows another part of the same long picture; light falls from the window at the back left
 export async function table(base = '') {
@@ -72,11 +76,11 @@ void main(){
 }
 
 // how a dish gives way: one smooth field for all its pieces, so nothing can slide through anything else
-export const softness = () => ({ uS: { value: new THREE.Vector4(0, 0, 0, 0) }, uW: { value: 0 }, uG: { value: new THREE.Vector4(0, 0, 0, 1) }, uD: { value: new THREE.Vector4(0, 0, 5, 3) }, uGlow: { value: 0 } });
+export const softness = () => ({ uS: { value: new THREE.Vector4(0, 0, 0, 0) }, uW: { value: 0 }, uG: { value: new THREE.Vector4(0, 0, 0, 1) }, uD: { value: new THREE.Vector4(0, 0, 5, 3) }, uGlow: { value: 0 }, uBox: { value: 1 }, uP: { value: new THREE.Vector3() } });
 const FIELD = `
 #ifdef SOFT
 {vec3 p=transformed*uG.w+uG.xyz;vec2 c=p.xz-uD.xy,r=c/uD.z;float h=clamp(p.y/uD.w,0.,1.5),t=uW*(1.-smoothstep(.45,.86,max(abs(r.x),abs(r.y))));
-c=mat2(cos(t),sin(t),-sin(t),cos(t))*c;p.xz=uD.xy+c*(1.+uS.x*.5*(1.-.5*h))+uS.yz*h*h;p.y=p.y*(1.-uS.x)-uS.w*dot(r,r);transformed=(p-uG.xyz)/uG.w;}
+c=mat2(cos(t),sin(t),-sin(t),cos(t))*c;p.xz=uD.xy+c*(1.+uS.x*.5*(1.-.5*h))+uS.yz*h*h;p.y=p.y*(1.-uS.x)-uS.w*dot(r,r)+uP.z*prof(p.xz-uP.xy);transformed=(p-uG.xyz)/uG.w;}
 #endif`;
 
 export function food(mat, name) {
@@ -100,8 +104,8 @@ export function bakedLight(m, gain = 1, env = 1, photo = false) {
   if (photo && m.name !== 'garnish') { m.defines.SOFT = ''; m.userData.soft = softness(); }
   m.onBeforeCompile = sh => {
     Object.assign(sh.uniforms, shared, { uGain: { value: gain }, uEnv: { value: env } }, m.userData.soft || {});
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 _la;attribute vec4 _lb;uniform float uBox,uOut;uniform vec4 uHole;varying vec4 vL;varying vec3 vQ;\n#ifdef SOFT\nuniform vec4 uS,uG,uD;uniform float uW;\n#endif')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\n{float ub=uBox;\n#ifndef SOFT\nvec2 hd=max(abs((modelMatrix*vec4(position,1.)).xz-uHole.xy)-uHole.zw,vec2(0.));float ho=uOut*(1.-smoothstep(.0,1.6,length(hd)));ub*=1.-ho;\n#endif\nvec4 l=mix(_la,_lb,ub);vL=vec4(l.rgb*l.rgb*3.,l.a);vec3 q=clamp(_lb.rgb*_lb.rgb/max(_la.rgb*_la.rgb,vec3(4e-4)),0.,1.6);vQ=mix(vec3(1.),q,uBox);\n#ifdef GARNISH\nvQ=mix(vec3(1.),clamp(_la.rgb*_la.rgb/max(_lb.rgb*_lb.rgb,vec3(4e-4)),0.,6.),ho);\n#endif\n}' + FIELD);
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 _la;attribute vec4 _lb;uniform float uBox;uniform vec2 uOut;uniform vec4 uHole,uHole2;varying vec4 vL;varying vec3 vQ;\n#ifdef SOFT\nuniform vec4 uS,uG,uD;uniform float uW;uniform vec3 uP;\n' + PROF + '\n#else\nfloat out_(vec2 p,vec4 h,float o){vec2 d=max(abs(p-h.xy)-h.zw,vec2(0.));return o*(1.-smoothstep(.0,1.6,length(d)));}\n#endif')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\n{float ub=uBox;\n#ifndef SOFT\nvec2 hp=(modelMatrix*vec4(position,1.)).xz;float ho=max(out_(hp,uHole,uOut.x),out_(hp,uHole2,uOut.y));ub*=1.-ho;\n#endif\nvec4 l=mix(_la,_lb,ub);vL=vec4(l.rgb*l.rgb*3.,l.a);vec3 q=clamp(_lb.rgb*_lb.rgb/max(_la.rgb*_la.rgb,vec3(4e-4)),0.,1.6);vQ=mix(vec3(1.),q,uBox);\n#ifdef GARNISH\nvQ=mix(clamp(_lb.rgb*_lb.rgb/max(_la.rgb*_la.rgb,vec3(4e-4)),0.,1.15),vec3(1.),ho);\n#endif\n}' + FIELD);
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec4 vL;varying vec3 vQ;uniform float uSat,uGain,uEnv;\n#ifdef SOFT\nuniform float uGlow;\n#endif')
       .replace('#include <opaque_fragment>', '#ifdef SOFT\n{float f=1.-saturate(dot(normal,normalize(vViewPosition)));outgoingLight+=uGlow*(outgoingLight*.36+vec3(1.,.70,.34)*(.045+.80*f*f*f));}\n#endif\n#include <opaque_fragment>')
       .replace('#include <roughnessmap_fragment>', 'diffuseColor.rgb=max(mix(vec3(dot(diffuseColor.rgb,vec3(.2126,.7152,.0722))),diffuseColor.rgb,uSat),0.);\n#include <roughnessmap_fragment>')
@@ -123,9 +127,6 @@ export function bakedLight(m, gain = 1, env = 1, photo = false) {
   reflectedLight.indirectDiffuse=base*vL.rgb*k*uGain*mix(.42,1.08,smoothstep(.06,.62,a));
   #ifdef PHOTO
   reflectedLight.indirectDiffuse=diffuseColor.rgb*1.25*vQ;
-  #ifdef GARNISH
-  {vec3 c=reflectedLight.indirectDiffuse;float l=dot(c,W);reflectedLight.indirectDiffuse=mix(c,l*vec3(.62,1.2,.40),step(c.r,c.g*1.15)*clamp(max(vQ.r,vQ.g)-1.,0.,1.)*.75);}
-  #endif
   #endif
   float dv=saturate(dot(normal,geometryViewDir)),so=saturate(pow(dv+a,exp2(-16.*material.roughness-1.))-1.+a);
   #ifdef PHOTO
@@ -139,5 +140,5 @@ export function bakedLight(m, gain = 1, env = 1, photo = false) {
   #endif
 }`).replace('#include <lights_physical_fragment>', 'float metalness=metalnessFactor;\n#include <lights_physical_fragment>');
   };
-  m.customProgramCacheKey = () => 'osechi4' + photo + !!m.userData.soft + (m.name === 'garnish'); return m;
+  m.customProgramCacheKey = () => 'osechi5' + photo + !!m.userData.soft + (m.name === 'garnish'); return m;
 }

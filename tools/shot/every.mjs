@@ -1,6 +1,6 @@
 // every dish of one tier: what is under the pointer everywhere, hover (light only, nothing moves), open, rest on the table, return.  node every.mjs dir/ tier
 const W=process.env.OSECHI;
-import {open} from './serve.mjs';const [,,dir,t,only]=process.argv;const S=await open(W);const c=await S.b.newContext({viewport:{width:480,height:340}});const p=await c.newPage();const bad=[];p.on('console',m=>m.type()==='error'&&bad.push(m.text().slice(0,400)));p.on('pageerror',e=>bad.push('ERR '+e.message));
+import {open} from './serve.mjs';const [,,dir,t,only]=process.argv;const S=await open(W);const c=await S.b.newContext({viewport:{width:480,height:340},deviceScaleFactor:.5});const p=await c.newPage();const bad=[];p.on('console',m=>m.type()==='error'&&bad.push(m.text().slice(0,400)));p.on('pageerror',e=>bad.push('ERR '+e.message));
 await p.goto(S.url+dir+'?lang=en#tier-'+t);const still=()=>p.waitForFunction(()=>window.osechi?.ready&&!osechi.busyNow,null,{timeout:60000,polling:50});await still();await p.waitForTimeout(600);
 const map=await p.evaluate(()=>{const m={};for(let x=4;x<innerWidth;x+=5)for(let y=4;y<innerHeight;y+=5){if(document.elementFromPoint(x,y)?.id!=='stage')continue;const h=osechi.hit({clientX:x,clientY:y,pointerType:'mouse'});if(h)(m[h]??=[]).push([x,y])}return m});
 console.log('under the pointer:',Object.entries(map).map(([k,v])=>k+' '+v.length).join(', '));
@@ -9,7 +9,7 @@ const pos=()=>p.evaluate(()=>JSON.stringify(Object.values(osechi.dishes).map(d=>
 for(const id of only?only.split(","):ids){const q=map[id];if(!q){console.log('FAIL no place to press',id);continue}
 const has=new Set(q.map(String)),mid=q.filter(([x,y])=>[[5,0],[-5,0],[0,5],[0,-5]].every(([a,b])=>has.has([x+a,y+b].join()))),m=(mid.length?mid:q)[Math.floor((mid.length?mid:q).length/2)];const p0=await pos();await p.mouse.move(m[0]-1,m[1]);await p.waitForTimeout(90);await p.mouse.move(...m);await p.waitForTimeout(700);const g=await p.evaluate(()=>Object.keys(osechi.dishes).filter(k=>osechi.dishes[k].glow>.3).join());const tag=await p.evaluate(()=>document.getElementById('tag').textContent);const same=p0===await pos();
 await p.mouse.click(...m);await p.waitForTimeout(120);const h=await p.evaluate(()=>location.hash);await still();await p.waitForFunction(()=>!Object.values(osechi.dishes).some(d=>d.stir||d.lie||d.hy),null,{timeout:12000,polling:50}).catch(()=>console.log('     never comes to rest'));
-const r=await p.evaluate(id=>{const d=osechi.dishes[id];return[d.h.position.y,d.hy||0,...d.x].map(v=>Math.abs(+v.toFixed(4)))},id).catch(e=>[String(e).slice(0,90)]);
+const r=await p.evaluate(id=>{const d=osechi.dishes[id];return[d.h.position.y-.62,d.hy||0,...d.x].map(v=>Math.abs(+v.toFixed(4)))},id).catch(e=>[String(e).slice(0,90)]);
 await p.mouse.move(2,2);await p.evaluate(()=>history.back());await p.waitForTimeout(120);await still();await p.waitForFunction(()=>!Object.values(osechi.dishes).some(d=>d.stir||d.lie||d.hy),null,{timeout:12000,polling:50}).catch(()=>console.log('     never comes to rest'));const home=p0===await pos();
 console.log(same&&g===id&&h==='#'+id&&home&&Math.max(...r)<.02?'ok  ':'FAIL',id,'| glow',g,'| tag',tag,'| still',same,'| open',h,'| rest',r.join(' '),'| back in place',home)}
 console.log(bad.join('\n')||'clean');await S.close();

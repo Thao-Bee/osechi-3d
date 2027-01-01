@@ -1,0 +1,6 @@
+// stills of the dish view: node near.mjs out WxH hash [near] [az:el:zoom] [lang]
+const W=process.env.OSECHI;
+import {open} from './serve.mjs';const [,,out,size,hs,nr='',view='-',lang='vi']=process.argv;const [w,h]=size.split('x').map(Number);const S=await open(W);const c=await S.b.newContext({viewport:{width:w,height:h},hasTouch:w<900,isMobile:w<900,reducedMotion:'reduce'});const p=await c.newPage();p.on('pageerror',e=>console.log('ERR',e.message));p.on('console',m=>m.type()==='error'&&console.log(m.text().slice(0,500)));const L=hs.split(',');
+await p.goto(S.url+'site/?lang='+lang+'#'+L[0]);await p.waitForFunction(()=>window.osechi?.ready&&!osechi.busyNow,null,{timeout:80000});for(const x of L){await p.evaluate(x=>{location.hash=x},x);await p.waitForTimeout(350);await p.waitForFunction(()=>!osechi.busyNow,null,{timeout:30000});if(nr==='near'){await p.evaluate(()=>osechi.near(true));await p.waitForTimeout(400)}
+if(view!=='-'){const [az,el,z]=view.split(':').map(Number);await p.evaluate(([az,el,z])=>{const O=osechi,c=O.cam,v=O.ctl.target,d=O.C.d/z,A=az*Math.PI/180,E=el*Math.PI/180;O.ctl.autoRotate=false;c.position.set(v.x+d*Math.cos(E)*Math.sin(A),v.y+d*Math.sin(E),v.z+d*Math.cos(E)*Math.cos(A));c.lookAt(v)},[az,el,z]);await p.waitForTimeout(500)}
+await p.screenshot({path:`${out}-${x}.jpg`,type:'jpeg',quality:88})}await S.close();
